@@ -1,0 +1,241 @@
+---
+import "../styles/fonts.css";
+import "../styles/global.css";
+import { loadBenchResults } from "../lib/bench";
+const { rows, isPlaceholder } = loadBenchResults();
+const servers = [["GitHub",18200,2350],["Slack",8900,1240],["Linear",7300,1060],["Postgres",6400,880],["Playwright",4180,580]] as const;
+const cmd = "npx @narrowband/proxy wrap ~/.cursor/mcp.json";
+const faq = [
+  ["Does it change what my tools do?","No. Calls go to the same server with the same arguments. Only the text sent back to the model changes."],
+  ["Which clients work?","Anything that runs MCP servers over stdio, including Claude Code, Claude Desktop, Cursor, Windsurf and n8n."],
+  ["Does any data leave my machine?","No. The proxy runs locally between your client and your servers. The only network call is an optional Team license check, once a day."],
+  ["What if a response is cut too hard?","Raise that tool's budget in narrowband.json, or set it to 0 to never cut it."],
+  ["How do I know it will save money?","Book the $99 audit. We count your real upfront token tax and show the before and after on your own config."],
+];
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Narrowband: cut MCP token overhead for B2B AI teams</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="description" content="A drop-in MCP proxy for B2B AI teams running GitHub, Slack, Postgres, Linear and more. Slims tool schemas and caps oversized responses to cut your token bill." />
+</head>
+<body>
+  <nav aria-label="Main">
+    <a class="brand" href="#top"><img src="/favicon.svg" width="30" height="30" alt="" /><b>Narrowband</b></a>
+    <a class="link" href="#problem">Why</a><a class="link" href="#story">How it works</a><a class="link" href="#benchmark">Benchmark</a><a class="link" href="#pricing">Pricing</a>
+    <a class="btn" href="#install">Install</a>
+  </nav>
+
+  <header class="hero" id="top">
+    <video src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260424_064411_9e9d7f84-9277-41f4-ab10-59172d89e6be.mp4" poster="https://images.unsplash.com/photo-1557683316-973673baf926?w=1600&q=60" autoplay loop muted playsinline aria-hidden="true"></video>
+    <span class="eyebrow">MCP context-diet proxy for B2B AI teams</span>
+    <h1>Stop paying for tools<br />nobody called</h1>
+    <p>Running 4 to 6 MCP servers? Narrowband sits between your AI client and your servers and cuts 70 to 90% of the token overhead, with no code changes.</p>
+    <div class="cta"><a class="btn dark" href="#story">Watch the tokens drop</a><a class="btn ghost" href="#pricing">Get a $99 audit</a></div>
+    <div class="tray">
+      <div class="card">
+        <h3>Your MCP servers</h3>
+        {servers.map(([n,b,a]) => <button class="srv" type="button" aria-pressed="true" data-b={b} data-a={a}><span>{n}</span><span>{b.toLocaleString("en-US")}</span></button>)}
+      </div>
+      <div class="card">
+        <h3>Tokens per turn</h3>
+        <div class="num" id="total">6,110</div>
+        <div class="meter"><i id="fill" style="width:14%"></i></div>
+        <p id="note" aria-live="polite"></p>
+        <button class="btn" id="proxy" type="button" aria-pressed="true">Proxy on</button>
+        <p><small>Example setup, approximate counts. Tap a server to remove it.</small></p>
+      </div>
+    </div>
+  </header>
+
+  <section class="story" id="story">
+    <div class="stage">
+      <div class="row">
+        <h2 id="cap">Every server unloads its tools into your context.</h2>
+        <div><div class="num" id="count">0</div><small>tokens, example setup. One square is 100.</small></div>
+      </div>
+      <canvas id="field" aria-hidden="true"></canvas>
+    </div>
+  </section>
+
+  <section class="panel" id="problem">
+    <h2>You already pay this tax</h2>
+    <p>Connect GitHub, Slack, Postgres, Linear and a CRM, and 40 to 50% of the context window can be gone before anyone types a prompt. Your Anthropic or OpenAI bill already shows it.</p>
+    <div class="grid">
+      <div class="card"><h3>Bigger API bills</h3><p>Every turn re-sends every tool definition. Five servers is about 45k tokens per turn in our example setup.</p></div>
+      <div class="card"><h3>Wrong tool calls</h3><p>Dozens of near-identical tools leave the model undecided, and it picks the wrong one more often.</p></div>
+      <div class="card"><h3>Runaway responses</h3><p>One unbounded database or Git query can fill the window in a single call.</p></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>One proxy, three fixes</h2>
+    <div class="grid">
+      <div class="card"><h3>Slims tool definitions</h3><p>Verbose descriptions and redundant JSON fields are stripped from tools/list. Every parameter stays.</p></div>
+      <div class="card"><h3>Bounds big responses</h3><p>tools/call output is capped to a token or line limit you set. The model gets the first page and a note on how to ask for more. Errors are never cut.</p></div>
+      <div class="card"><h3>Hides unused tools</h3><p>Allow or deny tools per server so the model sees fewer, better choices. Progressive tool loading is next on the roadmap.</p></div>
+    </div>
+  </section>
+
+  <section class="panel" id="install">
+    <h2>Change one line per server</h2>
+    <p>Put the proxy in front of the command you already run, or let it rewrite the whole file.</p>
+    <div class="grid">
+      <div class="card"><h3>Before</h3><pre>{`"command": "npx",
+"args": ["-y", "@modelcontextprotocol/server-github"]`}</pre></div>
+      <div class="card"><h3>After</h3><pre>{`"command": "npx",
+"args": ["-y", "@narrowband/proxy",
+  "--name", "github", "--",
+  "npx", "-y", "@modelcontextprotocol/server-github"]`}</pre></div>
+    </div>
+    <p><button class="btn dark" id="copy" type="button" data-cmd={cmd}>Copy install command</button></p>
+    <code>{cmd}</code>
+  </section>
+
+  <section class="panel" id="benchmark">
+    <h2>Measured on real MCP servers</h2>
+    <p>Counted with cl100k_base, an approximation for Claude and Gemini.{isPlaceholder && " Run pnpm bench to fill this table."}</p>
+    <div class="scroll card"><table>
+      <tr><th>Server</th><th>Tools</th><th>Before</th><th>After</th><th>Saved</th></tr>
+      {rows.map((r) => <tr style={r.isTotal ? "font-weight:600" : ""}><td>{r.server}</td><td>{r.tools}</td><td>{r.before}</td><td>{r.after}</td><td>{r.saved}</td></tr>)}
+    </table></div>
+  </section>
+
+  <section class="panel" id="pricing">
+    <h2>Pricing that pays for itself</h2>
+    <p>If MCP overhead costs your team $200 to $500 a month in API spend, the first plan below is an easy yes. Start with an audit to see your own number.</p>
+    <div class="grid">
+      <div class="card"><h3>Audit, $99 once</h3><ul><li>Send us your mcp.json</li><li>We count your upfront token tax</li><li>You get a pruned config and a before and after report</li></ul><a class="btn ghost" href="mailto:hello@narrowband.dev?subject=Narrowband%20Audit">Book an audit</a></div>
+      <div class="card"><h3>Self-hosted, $99 once</h3><ul><li>The proxy, running on your machine</li><li>We wrap your mcp.json with you</li><li>Schema slimming and response caps</li></ul><a class="btn ghost" href="mailto:hello@narrowband.dev?subject=Narrowband%20Self-hosted">Get the proxy</a></div>
+      <div class="card"><span class="badge">First 10 teams</span><h3>Team, $49/month</h3><ul><li>Everything in self-hosted</li><li>Per-tool budgets and task profiles</li><li>Savings reports and priority Discord help</li></ul><a class="btn" href="mailto:hello@narrowband.dev?subject=Narrowband%20Team">Join the first 10</a></div>
+    </div>
+  </section>
+
+  <section class="panel" id="faq">
+    <h2>Questions</h2>
+    {faq.map(([q,a]) => <details><summary>{q}</summary><p>{a}</p></details>)}
+  </section>
+  <footer class="site-footer">
+    <div class="f-grid">
+      <div class="f-brand">
+        <img class="f-mark" src="/favicon.svg" width="56" height="56" alt="" />
+        <p class="f-name">Narrowband</p>
+        <p class="f-tag">Make every token count</p>
+      </div>
+      <p class="f-copy">&copy; 2026 Narrowband</p>
+      <div class="f-col"><h3>Product</h3><ul><li><a href="#problem">Why</a></li><li><a href="#story">How it works</a></li><li><a href="#benchmark">Benchmark</a></li></ul></div>
+      <div class="f-col"><h3>Setup</h3><ul><li><a href="#install">Install</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li></ul></div>
+      <div class="f-col"><h3>Works with</h3><ul><li><span>Cursor</span></li><li><span>Claude Code</span></li><li><span>Claude Desktop</span></li><li><span>n8n</span></li></ul></div>
+      <div class="f-col"><h3>Contact</h3><ul><li><a href="mailto:hello@narrowband.dev?subject=Narrowband%20Audit">Book an audit</a></li><li><a href="mailto:hello@narrowband.dev?subject=Narrowband%20Team">Join the first 10</a></li><li><a href="mailto:hello@narrowband.dev">Email us</a></li></ul></div>
+      <p class="f-note">Built for B2B teams running 4 to 6 MCP servers. Token counts use <b>cl100k_base</b>, an approximation for Claude and Gemini. Example setups are approximate.</p>
+    </div>
+    <div class="f-word" aria-hidden="true">Narrowband</div>
+  </footer>
+
+  <script>
+    const $ = (id: string) => document.getElementById(id)!;
+    const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) document.querySelector("video")!.pause();
+
+    // Hero calculator
+    const srv = [...document.querySelectorAll<HTMLButtonElement>(".srv")];
+    const proxy = $("proxy");
+    const on = (el: Element) => el.getAttribute("aria-pressed") === "true";
+    function update() {
+      let before = 0, after = 0;
+      srv.filter(on).forEach((s) => { before += +s.dataset.b!; after += +s.dataset.a!; });
+      const now = on(proxy) ? after : before;
+      $("total").textContent = fmt(now);
+      $("fill").style.width = `${(now / 44980) * 100}%`;
+      $("note").textContent = on(proxy) ? `${fmt(before - after)} tokens saved on every turn` : "Everything is sent on every turn";
+      proxy.textContent = on(proxy) ? "Proxy on" : "Proxy off";
+    }
+    [...srv, proxy].forEach((b) => b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(!on(b))); update(); }));
+    update();
+
+    $("copy").addEventListener("click", async (e) => {
+      const b = e.currentTarget as HTMLButtonElement;
+      try { await navigator.clipboard.writeText(b.dataset.cmd!); b.textContent = "Copied"; }
+      catch { b.textContent = "Select the command below"; }
+    });
+
+    // Scroll story: 450 squares flood in, the proxy line sweeps, 61 survive
+    const story = $("story"), canvas = $("field") as HTMLCanvasElement, ctx = canvas.getContext("2d")!;
+    const N = 450, KEEP = 61;
+    const kept = new Set(Array.from({ length: KEEP }, (_, i) => Math.floor((i * N) / KEEP)));
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    const rand = (i: number) => { const x = Math.sin(i * 91.7) * 43758.5; return x - Math.floor(x); };
+    let p = still ? 1 : 0, W = 0, H = 0;
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      const cols = Math.max(10, Math.round(Math.sqrt((N * W) / H)));
+      const cell = Math.min(W / cols, H / Math.ceil(N / cols));
+      const ox = (W - cols * cell) / 2;
+      const kCols = Math.ceil(Math.sqrt((KEEP * W) / H));
+      const kCell = Math.min((W / kCols) * 0.8, (H / Math.ceil(KEEP / kCols)) * 0.8);
+      const kx = (W - kCols * kCell) / 2, ky = (H - Math.ceil(KEEP / kCols) * kCell) / 2;
+      const sweep = clamp((p - 0.45) / 0.3), line = sweep * W;
+      const pack = ease(clamp((p - 0.76) / 0.18));
+      let k = 0, count = 0;
+
+      for (let i = 0; i < N; i++) {
+        const t = ease(clamp((p / 0.35) * 1.5 - (i / N) * 0.5));
+        const gx = ox + (i % cols) * cell, gy = Math.floor(i / cols) * cell;
+        let x = gx + (1 - t) * (rand(i) - 0.5) * W * 1.4;
+        let y = gy - (1 - t) * (H + rand(i + 1) * H);
+        let size = cell - 2, alpha = t, color = "#8b90a0";
+        const passed = sweep > 0 && gx <= line;
+        const keep = kept.has(i);
+        if (keep) {
+          const j = k++;
+          if (passed) color = "#ef4d23";
+          x += (kx + (j % kCols) * kCell - x) * pack;
+          y += (ky + Math.floor(j / kCols) * kCell - y) * pack;
+          size += (kCell - 4 - size) * pack;
+        } else if (passed) {
+          const fall = clamp((line - gx) / (W * 0.18) + (sweep === 1 ? pack * 3 : 0));
+          y += fall * fall * H * (0.3 + rand(i));
+          alpha *= 1 - fall; size *= 1 - fall * 0.7;
+        }
+        if (t > 0.98 && (keep || !passed)) count++;
+        ctx.globalAlpha = alpha; ctx.fillStyle = color;
+        ctx.fillRect(x, y, size, size);
+      }
+      ctx.globalAlpha = 1;
+      if (sweep > 0 && sweep < 1) {
+        ctx.fillStyle = "#ef4d23"; ctx.shadowColor = "#ef4d23"; ctx.shadowBlur = 40;
+        ctx.fillRect(line - 3, 0, 6, H); ctx.shadowBlur = 0;
+      }
+      $("count").textContent = fmt(count >= N ? 44980 : count <= KEEP && sweep === 1 ? count * (6110 / KEEP) : count * (44980 / N));
+      $("cap").textContent = p < 0.35 ? "Every server unloads its tools into your context."
+        : p < 0.45 ? "45k tokens gone before you type a word."
+        : p < 0.76 ? "Narrowband cuts the noise on the way in."
+        : "Same tools. About 6k tokens.";
+    }
+
+    let queued = false;
+    function onScroll() {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        const r = story.getBoundingClientRect();
+        if (!still) p = clamp(-r.top / (r.height - innerHeight));
+        if (r.top < innerHeight && r.bottom > 0) draw();
+      });
+    }
+    new ResizeObserver(() => {
+      const d = Math.min(devicePixelRatio, 2);
+      W = canvas.clientWidth; H = canvas.clientHeight;
+      canvas.width = W * d; canvas.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+      if (W && H) draw();
+    }).observe(canvas);
+    addEventListener("scroll", onScroll, { passive: true });
+  </script>
+</body>
+</html>

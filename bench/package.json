@@ -1,0 +1,17 @@
+{
+  "name": "@narrowband/bench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "run": "tsc -p tsconfig.json && node dist/run.js"
+  },
+  "dependencies": {
+    "@narrowband/proxy": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}

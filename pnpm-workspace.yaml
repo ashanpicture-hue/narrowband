@@ -1,0 +1,8 @@
+packages:
+  - packages/*
+  - bench
+  - site
+
+allowBuilds:
+  esbuild: true
+  sharp: true

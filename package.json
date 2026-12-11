@@ -1,0 +1,15 @@
+{
+  "name": "narrowband",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -F @narrowband/proxy build",
+    "test": "pnpm -F @narrowband/proxy test",
+    "bench": "pnpm -F @narrowband/bench run run",
+    "site:dev": "pnpm -F site dev",
+    "site:build": "pnpm -F site build"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
