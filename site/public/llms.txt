@@ -1,0 +1,14 @@
+# Narrowband
+
+> A drop-in MCP proxy that slims tool definitions and bounds oversized responses so AI agents spend tokens on the task, not the tooling.
+
+- Website: https://narrowband.us.ci
+- npm: `@narrowband/proxy`
+- CLI: `npx @narrowband/proxy -- <your-mcp-server-command>`
+
+## What it does
+
+- **Schema slimming (`tools/list`):** Strips redundant JSON Schema metadata while preserving every parameter, type, `required` field, and safety annotation (`readOnlyHint`, `destructiveHint`).
+- **Response bounding (`tools/call`):** Caps oversized JSON arrays, nested objects, and plain-text outputs at a configurable token budget. Errors (`isError: true`) and media items are never truncated.
+- **Allow / deny filtering:** Blocks unused tools per server before they reach the model.
+- **Local savings report:** Logs before/after token counts locally to `~/.narrowband/savings.jsonl` (`narrowband report`, `narrowband audit <mcp.json>`).
