@@ -1,0 +1,67 @@
+---
+import "../styles/fonts.css";
+import "../styles/global.css";
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Narrowband Security: Local-Only MCP Proxy Architecture</title>
+  <meta name="description" content="Narrowband runs 100% locally over stdio with zero data exfiltration, preserves MCP safety annotations, and enforces allow/deny tool policies." />
+  <link rel="canonical" href="https://narrowband.us.ci/security/" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://narrowband.us.ci/security/" />
+  <meta property="og:title" content="Narrowband Security: Local-Only MCP Proxy Architecture" />
+  <meta property="og:description" content="Local-only stdio execution, allow/deny tool blocking, and preserved MCP safety hints." />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json" set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://narrowband.us.ci/" },
+          { "@type": "ListItem", "position": 2, "name": "Security", "item": "https://narrowband.us.ci/security/" }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "headline": "Narrowband Local-Only Security Architecture",
+        "url": "https://narrowband.us.ci/security/",
+        "author": { "@type": "Organization", "name": "Narrowband", "url": "https://narrowband.us.ci/" }
+      }
+    ]
+  })} />
+</head>
+<body>
+  <header class="panel" style="padding-bottom: 1rem;">
+    <nav style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:center;">
+      <a class="link" href="/">Home</a>
+      <a class="link" href="/docs/">Docs</a>
+      <a class="link" href="/benchmarks/">Benchmarks</a>
+      <a class="link" href="/security/">Security</a>
+    </nav>
+  </header>
+
+  <main class="panel">
+    <h1>Local-Only Security &amp; Safety Guarantees</h1>
+    <p>
+      <strong>Narrowband</strong> runs entirely on your local machine between your MCP client and child servers over stdio. No tool schemas, prompts, or responses ever leave your environment, and Pro license verification uses offline Ed25519 signatures.
+    </p>
+
+    <h2>Key Safety Controls</h2>
+    <ul>
+      <li><strong>Direct denied-tool interception:</strong> Tools matched by <code>deny</code> (or excluded by <code>allow</code>) are blocked at the proxy with a JSON-RPC error and never forwarded to the child server.</li>
+      <li><strong>Preserved MCP safety hints:</strong> <code>readOnlyHint</code>, <code>destructiveHint</code>, <code>idempotentHint</code>, and <code>openWorldHint</code> in <code>annotations</code> are always preserved so client approval prompts remain intact.</li>
+      <li><strong>Untouched errors &amp; media:</strong> Responses with <code>isError: true</code> and non-text items (<code>image</code>, <code>audio</code>, <code>resource</code>) are never truncated.</li>
+      <li><strong>Zero telemetry:</strong> Savings logs are written locally to <code>~/.narrowband/savings.jsonl</code> with automatic 5 MB rotation.</li>
+    </ul>
+
+    <p>
+      Explore the <a href="/docs/">CLI &amp; Config Reference</a> or inspect our <a href="/benchmarks/">Measured Benchmarks</a>.
+    </p>
+  </main>
+</body>
+</html>

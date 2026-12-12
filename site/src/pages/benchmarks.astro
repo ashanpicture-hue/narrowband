@@ -1,0 +1,85 @@
+---
+import "../styles/fonts.css";
+import "../styles/global.css";
+import { loadBenchResults } from "../lib/bench";
+
+const { rows, isPlaceholder } = loadBenchResults();
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Narrowband Benchmarks: Measured MCP Token Reduction</title>
+  <meta name="description" content="Reproducible MCP token benchmarks using cl100k_base. Compare before and after tool-definition sizes across real stdio MCP servers." />
+  <link rel="canonical" href="https://narrowband.us.ci/benchmarks/" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://narrowband.us.ci/benchmarks/" />
+  <meta property="og:title" content="Narrowband Benchmarks: Measured MCP Token Reduction" />
+  <meta property="og:description" content="Reproducible cl100k_base token measurements for MCP tools/list slimming." />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json" set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://narrowband.us.ci/" },
+          { "@type": "ListItem", "position": 2, "name": "Benchmarks", "item": "https://narrowband.us.ci/benchmarks/" }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "headline": "Narrowband MCP Token Benchmark Methodology and Results",
+        "url": "https://narrowband.us.ci/benchmarks/",
+        "author": { "@type": "Organization", "name": "Narrowband", "url": "https://narrowband.us.ci/" }
+      }
+    ]
+  })} />
+</head>
+<body>
+  <header class="panel" style="padding-bottom: 1rem;">
+    <nav style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:center;">
+      <a class="link" href="/">Home</a>
+      <a class="link" href="/docs/">Docs</a>
+      <a class="link" href="/benchmarks/">Benchmarks</a>
+      <a class="link" href="/security/">Security</a>
+    </nav>
+  </header>
+
+  <main class="panel">
+    <h1>Measured MCP Token Benchmarks</h1>
+    <p>
+      <strong>Narrowband</strong> measures token overhead using <code>js-tiktoken</code> (<code>cl100k_base</code>) on the exact JSON-RPC payload received by the client. Because <code>tools/list</code> definitions are resent on every turn, reducing upfront schema tokens compounds across an entire agent session.
+    </p>
+
+    <h2>Latest Results {isPlaceholder ? "(Placeholder)" : ""}</h2>
+    <table class="bench-table">
+      <thead>
+        <tr><th>server</th><th>tools</th><th>before</th><th>after</th><th>saved</th></tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr>
+            <td>{row.isTotal ? <strong>{row.server}</strong> : row.server}</td>
+            <td>{row.tools}</td>
+            <td>{row.before}</td>
+            <td>{row.after}</td>
+            <td class="bench-saved">{row.saved}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+
+    <h2>How to Reproduce</h2>
+    <pre><code>{`pnpm bench
+# or measure your own mcp.json directly:
+npx @narrowband/proxy audit ~/.cursor/mcp.json`}</code></pre>
+
+    <p>
+      Read the <a href="/docs/">CLI &amp; Config Reference</a> to tune per-tool budgets, or review our <a href="/security/">Security &amp; Privacy Architecture</a>.
+    </p>
+  </main>
+</body>
+</html>

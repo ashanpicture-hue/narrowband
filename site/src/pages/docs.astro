@@ -1,0 +1,95 @@
+---
+import "../styles/fonts.css";
+import "../styles/global.css";
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Narrowband Docs: CLI, Config &amp; MCP Proxy Reference</title>
+  <meta name="description" content="Configure Narrowband over stdio, wrap mcp.json, set per-tool token budgets, and audit upfront MCP token tax with narrowband.json." />
+  <link rel="canonical" href="https://narrowband.us.ci/docs/" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://narrowband.us.ci/docs/" />
+  <meta property="og:title" content="Narrowband Docs: CLI, Config &amp; MCP Proxy Reference" />
+  <meta property="og:description" content="CLI flags, narrowband.json schema, and stdio setup for Claude Code, Cursor, Windsurf, and n8n." />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json" set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://narrowband.us.ci/" },
+          { "@type": "ListItem", "position": 2, "name": "Docs", "item": "https://narrowband.us.ci/docs/" }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "headline": "Narrowband CLI and Configuration Reference",
+        "url": "https://narrowband.us.ci/docs/",
+        "author": { "@type": "Organization", "name": "Narrowband", "url": "https://narrowband.us.ci/" }
+      }
+    ]
+  })} />
+</head>
+<body>
+  <header class="panel" style="padding-bottom: 1rem;">
+    <nav style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:center;">
+      <a class="link" href="/">Home</a>
+      <a class="link" href="/docs/">Docs</a>
+      <a class="link" href="/benchmarks/">Benchmarks</a>
+      <a class="link" href="/security/">Security</a>
+    </nav>
+  </header>
+
+  <main class="panel">
+    <h1>Narrowband CLI &amp; Configuration Reference</h1>
+    <p>
+      <strong>Narrowband</strong> is a drop-in stdio MCP proxy (<code>@narrowband/proxy</code>) that sits between an AI client and any Model Context Protocol server. It slims <code>tools/list</code> schemas, bounds oversized <code>tools/call</code> responses, and filters unused tools using <code>narrowband.json</code>.
+    </p>
+
+    <h2>CLI Commands</h2>
+    <pre><code>{`narrowband [options] -- <command> [args...]   # Run stdio MCP proxy
+narrowband wrap <mcp.json> [--out file]        # Rewrite mcp.json to route through narrowband
+narrowband report [--since 7d] [--price 3.00]  # Print local savings from savings.jsonl
+narrowband audit <mcp.json>                    # Measure upfront token tax per server`}</code></pre>
+
+    <h2>Proxy Options</h2>
+    <table class="bench-table">
+      <thead>
+        <tr><th>Flag</th><th>Default</th><th>Behavior</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>--name &lt;id&gt;</code></td><td>derived</td><td>Server label used in logs and config lookups</td></tr>
+        <tr><td><code>--config &lt;path&gt;</code></td><td><code>./narrowband.json</code></td><td>Explicit config file path</td></tr>
+        <tr><td><code>--max-response-tokens &lt;n&gt;</code></td><td><code>2000</code></td><td>Token budget for <code>tools/call</code> results (<code>0</code> disables)</td></tr>
+        <tr><td><code>--desc-max-chars &lt;n&gt;</code></td><td><code>160</code></td><td>Max tool description length after slimming</td></tr>
+        <tr><td><code>--no-slim</code></td><td>off</td><td>Disable <code>tools/list</code> schema slimming</td></tr>
+        <tr><td><code>--no-bound</code></td><td>off</td><td>Disable <code>tools/call</code> response bounding</td></tr>
+        <tr><td><code>--dry-run</code></td><td>off</td><td>Measure and log savings without modifying messages</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Configuration (<code>narrowband.json</code>)</h2>
+    <pre><code>{`{
+  "defaults": { "maxResponseTokens": 2000, "descMaxChars": 160, "slim": true, "bound": true },
+  "servers": {
+    "github": {
+      "deny": ["*_gist*", "create_or_update_file"],
+      "tools": {
+        "list_issues": { "maxResponseTokens": 4000 },
+        "get_file_contents": { "maxResponseTokens": 0 }
+      }
+    }
+  }
+}`}</code></pre>
+
+    <p>
+      See <a href="/benchmarks/">Benchmarks</a> for measured token reductions or <a href="/security/">Security</a> for how Narrowband handles local-only execution and tool safety hints.
+    </p>
+  </main>
+</body>
+</html>
