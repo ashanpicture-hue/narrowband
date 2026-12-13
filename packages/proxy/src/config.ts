@@ -30,7 +30,7 @@ const DefaultsSchema = z.object({
 });
 
 export const NarrowbandConfigSchema = z.object({
-  defaults: DefaultsSchema.default({}),
+  defaults: DefaultsSchema.prefault({}),
   servers: z.record(z.string(), ServerConfigSchema).default({}),
   profiles: z.record(z.string(), z.record(z.string(), ServerConfigSchema)).default({}),
   license: z.string().optional(),

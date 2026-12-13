@@ -1,23 +1,60 @@
 {
   "name": "@narrowband/proxy",
   "version": "0.1.0",
+  "description": "Drop-in stdio MCP proxy that slims tool definitions and bounds oversized responses so AI agents spend tokens on the task, not the tooling.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-proxy",
+    "mcp-server",
+    "tokens",
+    "token-optimization",
+    "context-window",
+    "schema-slimming",
+    "response-bounding",
+    "proxy",
+    "claude",
+    "claude-code",
+    "cursor",
+    "windsurf",
+    "n8n",
+    "llm",
+    "ai-agents"
+  ],
+  "homepage": "https://narrowband.us.ci/",
+  "bugs": {
+    "url": "https://github.com/ashanpicture-hue/narrowband/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ashanpicture-hue/narrowband.git",
+    "directory": "packages/proxy"
+  },
+  "author": "Narrowband",
   "license": "MIT",
   "type": "module",
-  "bin": { "narrowband": "./dist/cli.js" },
+  "bin": {
+    "narrowband": "./dist/cli.js"
+  },
   "main": "./dist/proxy.js",
   "types": "./dist/proxy.d.ts",
-  "files": ["dist", "README.md", "LICENSE"],
-  "engines": { "node": ">=20.11" },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "tsc -p tsconfig.json && vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.12.0",
     "cross-spawn": "^7.0.6",
     "js-tiktoken": "^1.0.15",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cross-spawn": "^6.0.6",
