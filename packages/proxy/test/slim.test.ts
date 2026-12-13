@@ -70,4 +70,22 @@ describe("slimToolsList", () => {
     expect(isToolAllowed("get_gist", cfg)).toBe(false);
     expect(isToolAllowed("create_issue", cfg)).toBe(false);
   });
+
+  it("preserves snake_case tool names inside descriptions", () => {
+    const cfg = resolveServerConfig(NarrowbandConfigSchema.parse({}), "github");
+    const input = {
+      tools: [
+        {
+          name: "create_issue",
+          description: "Use **create_issue** after checking `list_issues` and get_file_contents.",
+          inputSchema: { type: "object", properties: {} },
+        },
+      ],
+    };
+    const { result } = slimToolsList(input, cfg);
+    const desc = (result.tools as Array<{ description: string }>)[0].description;
+    expect(desc).toContain("create_issue");
+    expect(desc).toContain("list_issues");
+    expect(desc).toContain("get_file_contents");
+  });
 });

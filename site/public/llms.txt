@@ -13,4 +13,4 @@
 
 - Package: `@narrowband/proxy` (MIT)
 - CLI: `npx @narrowband/proxy -- <your-mcp-server-command>`
-- Contact: hello@narrowband.dev
+- Contact: hello@narrowband.us.ci

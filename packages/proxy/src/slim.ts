@@ -49,7 +49,9 @@ function cleanToolDescription(raw: string, maxChars: number): string {
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/[*_#>]+/g, " ")
+    .replace(/^\s{0,3}(?:#{1,6}|>)\s+/gm, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
 

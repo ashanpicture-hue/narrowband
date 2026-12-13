@@ -19,7 +19,7 @@ function printHelp(): void {
   process.stderr.write(`Usage:
   narrowband [options] -- <command> [args...]     Run as stdio MCP proxy
   narrowband wrap <mcp.json> [--out file]          Rewrite client config to use narrowband
-  narrowband report [--since 7d] [--price 3.00]    Print savings from local log
+  narrowband report [--since 7d] [--price 3.00] [--json]  Print savings from local log
   narrowband audit <mcp.json>                      Measure upfront token tax per server (free)
 
 Proxy options:
@@ -77,8 +77,9 @@ function runWrap(args: string[]): number {
     srv.command = "npx";
   }
 
+  writeFileSync(`${absIn}.bak`, readFileSync(absIn), { mode: 0o600 });
   writeFileSync(resolve(outPath), JSON.stringify(raw, null, 2) + "\n", "utf8");
-  process.stderr.write(`narrowband: wrote wrapped config to ${resolve(outPath)}\n`);
+  process.stderr.write(`narrowband: wrote wrapped config to ${resolve(outPath)} (backup at ${absIn}.bak, mode 0600)\n`);
   return 0;
 }
 
@@ -230,10 +231,12 @@ async function main(): Promise<void> {
     const sinceIdx = rest.indexOf("--since");
     const priceIdx = rest.indexOf("--price");
     const logIdx = rest.indexOf("--log");
+    const asJson = rest.includes("--json");
     const report = formatReport({
       since: sinceIdx !== -1 ? rest[sinceIdx + 1] : undefined,
       pricePerMillion: priceIdx !== -1 ? Number(rest[priceIdx + 1]) : undefined,
       logPath: logIdx !== -1 ? rest[logIdx + 1] : undefined,
+      json: asJson,
     });
     process.stdout.write(report + "\n");
     process.exit(0);

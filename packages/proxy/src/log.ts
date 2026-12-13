@@ -55,6 +55,7 @@ export function formatReport(options: {
   since?: string;
   pricePerMillion?: number;
   turnsPerDay?: number;
+  json?: boolean;
 }): string {
   const logPath = options.logPath ?? getDefaultLogPath();
   if (!existsSync(logPath)) {
@@ -111,6 +112,22 @@ export function formatReport(options: {
   const totalPct = totalBefore > 0 ? Math.round(((totalBefore - totalAfter) / totalBefore) * 100) : 0;
   const savedTokens = Math.max(0, totalBefore - totalAfter);
   const savedUsd = (savedTokens / 1_000_000) * price;
+
+  if (options.json) {
+    return JSON.stringify(
+      {
+        totalBefore,
+        totalAfter,
+        savedTokens,
+        savedPct: totalPct,
+        perTurnTaxSaved,
+        estimatedUsd: Number(savedUsd.toFixed(4)),
+        servers: Object.fromEntries(byServer),
+      },
+      null,
+      2
+    );
+  }
 
   rows.push("--------------------------------------------------");
   rows.push(
