@@ -1,6 +1,6 @@
 {
   "name": "@narrowband/proxy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Drop-in stdio MCP proxy that slims tool definitions and bounds oversized responses so AI agents spend tokens on the task, not the tooling.",
   "keywords": [
     "mcp",

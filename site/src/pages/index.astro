@@ -197,7 +197,7 @@ const faq = [
           <p class="price"><b id={`${p.id}-price`}>{p.price}</b> <span>{p.unit}</span></p>
           <p class="bill" id={`${p.id}-bill`}>{p.note}</p>
           <ul>{p.items.map((t) => <li>{t}</li>)}</ul>
-          <a class:list={["btn", p.id === "team" ? "" : "ghost"]} id={`${p.id}-cta`} href={`mailto:hello@narrowband.dev?subject=${p.subject}`}>{p.cta}</a>
+          <a class:list={["btn", p.id === "team" ? "" : "ghost"]} id={`${p.id}-cta`} href={`mailto:hello@narrowband.us.ci?subject=${p.subject}`}>{p.cta}</a>
         </article>
       ))}
     </div>
@@ -218,7 +218,7 @@ const faq = [
       <div class="f-col"><h3>Product</h3><ul><li><a href="#problem">Why</a></li><li><a href="#story">How it works</a></li><li><a href="#benchmark">Benchmark</a></li></ul></div>
       <div class="f-col"><h3>Setup</h3><ul><li><a href="#install">Install</a></li><li><a href="/docs/">Docs</a></li><li><a href="/benchmarks/">Benchmarks</a></li><li><a href="/security/">Security</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li></ul></div>
       <div class="f-col"><h3>Works with</h3><ul><li><span>Cursor</span></li><li><span>Claude Code</span></li><li><span>Claude Desktop</span></li><li><span>n8n</span></li></ul></div>
-      <div class="f-col"><h3>Contact</h3><ul><li><a href="mailto:hello@narrowband.dev?subject=Narrowband%20Audit">Book an audit</a></li><li><a href="mailto:hello@narrowband.dev?subject=Narrowband%20Team">Join the first 10</a></li><li><a href="mailto:hello@narrowband.dev">Email us</a></li></ul></div>
+      <div class="f-col"><h3>Contact</h3><ul><li><a href="mailto:hello@narrowband.us.ci?subject=Narrowband%20Audit">Book an audit</a></li><li><a href="mailto:hello@narrowband.us.ci?subject=Narrowband%20Team">Join the first 10</a></li><li><a href="mailto:hello@narrowband.us.ci">Email us</a></li></ul></div>
       <p class="f-note">Built for B2B teams running 4 to 6 MCP servers. Token counts use <b>cl100k_base</b>, an approximation for Claude and Gemini. Example setups are approximate.</p>
     </div>
     <p class="f-copy">&copy; 2026 Narrowband</p>
@@ -261,7 +261,7 @@ const faq = [
       tabs.forEach((t) => t.setAttribute("aria-pressed", String(t === tab)));
       $("team-price").textContent = annual ? "$39" : "$49";
       $("team-bill").textContent = annual ? "$468 billed yearly" : "Billed monthly";
-      ($("team-cta") as HTMLAnchorElement).href = `mailto:hello@narrowband.dev?subject=Narrowband%20Team%20(${annual ? "Annual" : "Monthly"})`;
+      ($("team-cta") as HTMLAnchorElement).href = `mailto:hello@narrowband.us.ci?subject=Narrowband%20Team%20(${annual ? "Annual" : "Monthly"})`;
     }));
 
     // Mobile menu closes after choosing a link, on Escape, or on an outside tap
