@@ -1,0 +1,250 @@
+---
+import "@fontsource-variable/inter";
+import "@fontsource/instrument-serif/400.css";
+import "@fontsource/instrument-serif/400-italic.css";
+import "../styles/global.css";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Terminal, MousePointer2, Monitor, Workflow, Plus, Server, Layers, Boxes, Network, Coins, Wallet, Target, Scissors, CheckCheck, Mail, Phone } from "lucide-react";
+
+// Where submissions go: any endpoint that accepts a JSON POST (Formspree, Web3Forms, your API).
+// Set PUBLIC_AUDIT_ENDPOINT in .env. Without it the form opens a pre-filled email instead.
+const endpoint = import.meta.env.PUBLIC_AUDIT_ENDPOINT ?? "";
+
+const clients = ["Claude Code", "Cursor", "Claude Desktop", "Windsurf / n8n", "Other"];
+const counts = ["1–2 servers", "3–5 servers", "6–10 servers", "10+ servers"];
+const goals = ["Reduce token consumption", "Reduce API costs", "Improve tool selection", "Control large tool responses"];
+// Icons are turned into plain SVG at build time, so no React reaches the browser.
+const svg = (icon: typeof Terminal) => renderToStaticMarkup(createElement(icon, { size: 22, strokeWidth: 1.75, "aria-hidden": true }));
+const clientIcons = [Terminal, MousePointer2, Monitor, Workflow, Plus];
+const countIcons = [Server, Layers, Boxes, Network];
+const goalIcons = [Coins, Wallet, Target, Scissors];
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ededed" />
+  <title>Book an MCP token audit | Narrowband</title>
+  <meta name="description" content="Four quick questions to book a one-time $99 Narrowband audit of your MCP setup." />
+  <link rel="canonical" href="https://narrowband.us.ci/audit/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+</head>
+<body class="ob">
+  <header class="ob-top">
+    <a class="brand" href="/"><img src="/favicon.svg" width="30" height="30" alt="" /><b>Narrowband</b></a>
+    <span>Audit · $99 once</span>
+  </header>
+
+  <main class="ob-card">
+    <form id="audit" action="mailto:hello@narrowband.us.ci?subject=Narrowband%20Audit" method="post" enctype="text/plain" data-endpoint={endpoint}>
+      <div class="ob-progress">
+        <p id="where" aria-live="polite">Step 1 of 4</p>
+        <div class="meter"><i id="bar" style="width:25%"></i></div>
+      </div>
+
+      <div class="ob-steps">
+      <fieldset class="ob-step">
+        <legend tabindex="-1">What are you using?</legend>
+        <div class="ob-scatter">
+          {clients.map((c, i) => <label class="ob-opt"><input type="radio" name="client" value={c} /><span><Fragment set:html={svg(clientIcons[i])} />{c}</span></label>)}
+        </div>
+        <label class="ob-field" id="other-wrap" hidden>Which client?<input type="text" name="other" maxlength="60" autocomplete="off" /></label>
+      </fieldset>
+
+      <fieldset class="ob-step">
+        <legend tabindex="-1">How many MCP servers do you run?</legend>
+        <div class="ob-two">
+          {counts.map((c, i) => <label class="ob-opt"><input type="radio" name="servers" value={c} /><span><Fragment set:html={svg(countIcons[i])} />{c}</span></label>)}
+        </div>
+      </fieldset>
+
+      <fieldset class="ob-step">
+        <legend tabindex="-1">What matters most to you?</legend>
+        <p class="ob-hint">Pick as many as you like.</p>
+        <div class="ob-list">
+          {goals.map((g, i) => <label class="ob-opt"><input type="checkbox" name="goals" value={g} /><span><Fragment set:html={svg(goalIcons[i])} />{g}</span></label>)}
+          <label class="ob-opt"><input type="checkbox" id="all" /><span><Fragment set:html={svg(CheckCheck)} />All of the above</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="ob-step">
+        <legend tabindex="-1">How should we contact you?</legend>
+        <div class="ob-two ob-switch">
+          <label class="ob-opt"><input type="radio" name="via" value="email" checked /><span><Fragment set:html={svg(Mail)} />Email</span></label>
+          <label class="ob-opt"><input type="radio" name="via" value="phone" /><span><Fragment set:html={svg(Phone)} />Phone number</span></label>
+        </div>
+        <label class="ob-field" id="email-wrap">Work or personal email<input type="email" name="email" autocomplete="email" placeholder="you@company.com" /></label>
+        <label class="ob-field" id="phone-wrap" hidden>Phone, with country code<input type="tel" name="phone" autocomplete="tel" placeholder="+92 300 1234567" /></label>
+        <label class="ob-field">Company website or portfolio (optional)<input type="text" name="website" inputmode="url" autocomplete="url" placeholder="company.com" maxlength="200" /></label>
+        <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" class="ob-trap" aria-hidden="true" />
+        <p class="ob-hint">Used only for your audit. <a href="/privacy/">Privacy policy</a></p>
+      </fieldset>
+      </div>
+
+      <p class="ob-error" id="error" role="alert"></p>
+      <div class="ob-nav">
+        <button class="btn ghost" type="button" id="back">Back</button>
+        <button class="btn dark" type="submit" id="next">Continue</button>
+      </div>
+      <noscript><p class="ob-hint">Please enable JavaScript, or email hello@narrowband.us.ci.</p></noscript>
+    </form>
+
+    <div id="done" class="ob-done" hidden>
+      <h1 tabindex="-1" id="done-title"></h1>
+      <p id="done-text"></p>
+      <a class="btn" href="/">Back to the site</a>
+    </div>
+  </main>
+
+  <script>
+    const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+    const form = $<HTMLFormElement>("audit");
+    const steps = [...form.querySelectorAll<HTMLFieldSetElement>(".ob-step")];
+    const inputs = (name: string) => [...form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)];
+    const field = (name: string) => inputs(name)[0];
+    const goals = inputs("goals"), all = $<HTMLInputElement>("all");
+    const KEY = "nb-audit";
+    let step = 0;
+
+    const answers = () => {
+      const d = new FormData(form);
+      const get = (k: string) => String(d.get(k) ?? "").trim();
+      const via = get("via");
+      return {
+        client: get("client"), other: get("client") === "Other" ? get("other") : "",
+        servers: get("servers"), goals: d.getAll("goals").map(String), via,
+        email: via === "email" ? get("email") : "", phone: via === "phone" ? get("phone") : "",
+        website: get("website"),
+      };
+    };
+
+    let arrows = false; // true while someone moves between options with arrow keys
+    function nextVisibility() {
+      const other = step === 0 && answers().client === "Other";
+      $("next").hidden = step < 2 && !other && !arrows;
+    }
+
+    function sync() {
+      $("other-wrap").hidden = !inputs("client").some((i) => i.checked && i.value === "Other");
+      const phone = answers().via === "phone";
+      $("email-wrap").hidden = phone;
+      $("phone-wrap").hidden = !phone;
+      all.checked = goals.every((g) => g.checked);
+      nextVisibility();
+    }
+
+    // Returns a message if the step is not complete
+    function problem(i: number) {
+      const a = answers();
+      if (i === 0) return !a.client ? "Choose the client you use." : a.client === "Other" && !a.other ? "Tell us which client you use." : "";
+      if (i === 1) return a.servers ? "" : "Choose how many servers you run.";
+      if (i === 2) return a.goals.length ? "" : "Choose at least one.";
+      if (a.via === "email") return a.email && field("email").validity.valid ? "" : "Enter a valid email address.";
+      return /^\+?[\d\s().-]{7,20}$/.test(a.phone) && a.phone.replace(/\D/g, "").length >= 7 ? "" : "Enter a valid phone number.";
+    }
+
+    function show(i: number, focus = true) {
+      // never land on a step whose earlier questions are unanswered
+      for (let k = 0; k < i; k++) if (problem(k)) { i = k; break; }
+      step = i;
+      steps.forEach((s, k) => (s.hidden = k !== i));
+      $("where").textContent = `Step ${i + 1} of ${steps.length}`;
+      $("bar").style.width = `${((i + 1) / steps.length) * 100}%`;
+      $("back").style.visibility = i ? "visible" : "hidden";
+      $("next").textContent = i === steps.length - 1 ? "Request audit" : "Continue";
+      $("error").textContent = "";
+      arrows = false;
+      nextVisibility();
+      if (focus) steps[i].querySelector("legend")!.focus();
+    }
+
+    const go = (i: number) => { history.pushState({ step: i }, ""); show(i); };
+    $("back").addEventListener("click", () => history.back());
+    addEventListener("popstate", (e) => { if (!form.hidden) show(e.state?.step ?? 0); });
+
+    function save() { try { sessionStorage.setItem(KEY, JSON.stringify(answers())); } catch {} }
+    form.addEventListener("input", (e) => {
+      if (e.target === all) goals.forEach((g) => (g.checked = all.checked));
+      sync(); save(); $("error").textContent = "";
+    });
+
+    // Picking a single-choice answer moves on by itself (tap, click or Space).
+    // Arrow keys only move the selection; Enter or Continue confirms it.
+    let advance = 0;
+    form.addEventListener("keydown", (e) => { arrows = e.key.startsWith("Arrow"); if (arrows) nextVisibility(); });
+    form.addEventListener("pointerdown", () => { arrows = false; });
+    steps.slice(0, 2).forEach((s, i) => s.addEventListener("click", (e) => {
+      const t = e.target as HTMLInputElement;
+      if (t.type !== "radio") return;
+      clearTimeout(advance);
+      if (arrows) return;
+      if (t.value === "Other") { sync(); field("other").focus(); return; }
+      advance = window.setTimeout(() => { if (step === i) go(i + 1); }, 220);
+    }));
+
+    function finish(title: string, text: string) {
+      const card = form.parentElement!;
+      card.style.minHeight = `${card.offsetHeight}px`; // same size as the questions
+      form.hidden = true;
+      $("done").hidden = false;
+      $("done-title").textContent = title;
+      $("done-text").textContent = text;
+      $("done-title").focus();
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearTimeout(advance);
+      const msg = problem(step);
+      if (msg) { $("error").textContent = msg; return; }
+      if (step < steps.length - 1) return go(step + 1);
+      if (field("_gotcha").value) return;
+
+      const a = answers();
+      const lines = [
+        `Client: ${a.client}${a.other ? ` (${a.other})` : ""}`, `MCP servers: ${a.servers}`,
+        `Priorities: ${a.goals.join(", ")}`, a.via === "email" ? `Email: ${a.email}` : `Phone: ${a.phone}`,
+        a.website ? `Website: ${a.website}` : "",
+      ].filter(Boolean).join("\n");
+      const url = form.dataset.endpoint;
+
+      if (!url) {
+        location.href = `mailto:hello@narrowband.us.ci?subject=${encodeURIComponent("Narrowband Audit")}&body=${encodeURIComponent(lines)}`;
+        return finish("One last step", "We opened an email with your answers. Press send in your mail app. If nothing opened, email your answers to hello@narrowband.us.ci.");
+      }
+      const next = $<HTMLButtonElement>("next");
+      next.disabled = true; next.textContent = "Sending…";
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ ...a, goals: a.goals.join(", "), summary: lines }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        try { sessionStorage.removeItem(KEY); } catch {}
+        finish("Request received", "Thanks. We will contact you with the next steps for your audit.");
+      } catch {
+        $("error").textContent = "That did not send. Try again, or email hello@narrowband.us.ci.";
+        next.textContent = "Request audit";
+      } finally {
+        next.disabled = false;
+      }
+    });
+
+    // Restore answers after a refresh
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
+      if (saved) {
+        for (const name of ["client", "servers", "via"]) inputs(name).forEach((i) => { if (saved[name]) i.checked = i.value === saved[name]; });
+        goals.forEach((g) => (g.checked = saved.goals?.includes(g.value) ?? false));
+        for (const name of ["other", "email", "phone", "website"]) field(name).value = saved[name] ?? "";
+      }
+    } catch {}
+    form.noValidate = true;
+    sync();
+    show(history.state?.step ?? 0, false);
+  </script>
+</body>
+</html>
