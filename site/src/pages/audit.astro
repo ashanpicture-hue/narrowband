@@ -254,6 +254,14 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
       const next = $<HTMLButtonElement>("next");
       next.disabled = true; next.textContent = "Sending…";
       try {
+        if (hasTurnstile) {
+          const verifyRes = await fetch("/api/verify-turnstile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: a.turnstile_token }),
+          });
+          if (!verifyRes.ok) throw new Error("Human verification failed");
+        }
         if (supabase) {
           const payload = sanitizeAuditPayload({
             client: a.client,
