@@ -1,6 +1,8 @@
 ---
 import "../styles/fonts.css";
 import "../styles/global.css";
+import Analytics from "../components/Analytics.astro";
+import ConsentBanner from "../components/ConsentBanner.astro";
 import { loadBenchResults } from "../lib/bench";
 
 const { rows, isPlaceholder } = loadBenchResults();
@@ -37,6 +39,7 @@ const { rows, isPlaceholder } = loadBenchResults();
       }
     ]
   })} />
+  <Analytics />
 </head>
 <body>
   <header class="panel" style="padding-bottom: 1rem;">
@@ -81,5 +84,6 @@ npx @narrowband/proxy audit ~/.cursor/mcp.json`}</code></pre>
       Read the <a href="/docs/">CLI &amp; Config Reference</a> to tune per-tool budgets, or review our <a href="/security/">Security &amp; Privacy Architecture</a>.
     </p>
   </main>
+  <ConsentBanner />
 </body>
 </html>

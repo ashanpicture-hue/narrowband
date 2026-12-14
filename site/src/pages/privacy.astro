@@ -1,6 +1,8 @@
 ---
 import "../styles/fonts.css";
 import "../styles/global.css";
+import Analytics from "../components/Analytics.astro";
+import ConsentBanner from "../components/ConsentBanner.astro";
 ---
 <!doctype html>
 <html lang="en">
@@ -11,6 +13,7 @@ import "../styles/global.css";
   <meta name="description" content="Narrowband Privacy Policy: local-only MCP proxy execution, zero telemetry, and minimal contact data handling." />
   <link rel="canonical" href="https://narrowband.us.ci/privacy/" />
   <meta name="robots" content="index, follow" />
+  <Analytics />
 </head>
 <body>
   <header class="panel" style="padding-bottom: 1rem;">
@@ -48,5 +51,6 @@ import "../styles/global.css";
       You may request access to, correction of, or deletion of any personal contact information you have sent us by emailing <a href="mailto:hello@narrowband.us.ci">hello@narrowband.us.ci</a>.
     </p>
   </main>
+  <ConsentBanner />
 </body>
 </html>

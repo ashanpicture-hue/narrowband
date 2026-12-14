@@ -1,0 +1,114 @@
+---
+// Compact, mobile-optimized analytics consent banner (shadcn-inspired card & buttons).
+// Only shown if user has not yet chosen Yes or No. Never shown again once chosen.
+---
+<div id="nb-consent" class="nb-consent" role="dialog" aria-label="Analytics consent" hidden>
+  <p class="nb-consent-text">Allow anonymous analytics?</p>
+  <div class="nb-consent-actions">
+    <button type="button" id="nb-consent-no" class="nb-consent-btn nb-consent-no">No</button>
+    <button type="button" id="nb-consent-yes" class="nb-consent-btn nb-consent-yes">Yes</button>
+  </div>
+</div>
+
+<style>
+  .nb-consent {
+    position: fixed;
+    right: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 340px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(20, 20, 19, 0.12);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.3;
+    color: #141413;
+  }
+  .nb-consent[hidden] {
+    display: none;
+  }
+  .nb-consent-text {
+    margin: 0;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .nb-consent-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .nb-consent-btn {
+    appearance: none;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
+  }
+  .nb-consent-btn:hover {
+    opacity: 0.88;
+  }
+  .nb-consent-no {
+    background: transparent;
+    color: #141413;
+    border: 1px solid rgba(20, 20, 19, 0.18);
+  }
+  .nb-consent-yes {
+    background: #141413;
+    color: #ffffff;
+    border: 1px solid #141413;
+  }
+  @media (max-width: 480px) {
+    .nb-consent {
+      left: 12px;
+      right: 12px;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      max-width: none;
+      padding: 10px 14px;
+    }
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    var KEY = "nb_analytics_consent";
+    var banner = document.getElementById("nb-consent");
+    if (!banner) return;
+
+    try {
+      var saved = localStorage.getItem(KEY);
+      if (saved === "yes" || saved === "no") return;
+    } catch {
+      return;
+    }
+
+    banner.hidden = false;
+
+    function choose(value) {
+      try {
+        localStorage.setItem(KEY, value);
+      } catch {}
+      banner.hidden = true;
+      if (value === "yes" && typeof window.__nbLoadGA === "function") {
+        window.__nbLoadGA();
+      }
+    }
+
+    var yesBtn = document.getElementById("nb-consent-yes");
+    var noBtn = document.getElementById("nb-consent-no");
+    if (yesBtn) yesBtn.addEventListener("click", function () { choose("yes"); });
+    if (noBtn) noBtn.addEventListener("click", function () { choose("no"); });
+  })();
+</script>

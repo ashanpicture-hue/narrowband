@@ -1,6 +1,8 @@
 ---
 import "../styles/fonts.css";
 import "../styles/global.css";
+import Analytics from "../components/Analytics.astro";
+import ConsentBanner from "../components/ConsentBanner.astro";
 ---
 <!doctype html>
 <html lang="en">
@@ -11,6 +13,7 @@ import "../styles/global.css";
   <meta name="description" content="Narrowband Terms of Use for @narrowband/proxy, Team licenses, and MCP Audit services." />
   <link rel="canonical" href="https://narrowband.us.ci/terms/" />
   <meta name="robots" content="index, follow" />
+  <Analytics />
 </head>
 <body>
   <header class="panel" style="padding-bottom: 1rem;">
@@ -53,5 +56,6 @@ import "../styles/global.css";
       Questions about these terms may be sent to <a href="mailto:hello@narrowband.us.ci">hello@narrowband.us.ci</a>.
     </p>
   </main>
+  <ConsentBanner />
 </body>
 </html>

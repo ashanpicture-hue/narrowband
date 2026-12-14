@@ -2,15 +2,17 @@
 
 > A drop-in stdio MCP proxy that slims tool definitions and bounds oversized responses so AI agents spend tokens on the task, not the tooling.
 
-## Docs
+## Pages
 
-- [Home](https://narrowband.us.ci/): Interactive token calculator, before/after MCP config, and pricing.
+- [Home](https://narrowband.us.ci/): Interactive MCP token calculator, before/after config, and pricing (Free MIT & $49/mo Pro).
 - [CLI & Configuration Reference](https://narrowband.us.ci/docs/): Commands (`narrowband`, `wrap`, `report`, `audit`), flags, and `narrowband.json` schema.
-- [Measured Benchmarks](https://narrowband.us.ci/benchmarks/): Reproducible `cl100k_base` token measurements across real MCP servers.
+- [Measured Benchmarks](https://narrowband.us.ci/benchmarks/): Reproducible `cl100k_base` token measurements across real MCP servers (70–90% overhead reduction).
+- [MCP Token Audit](https://narrowband.us.ci/audit/): One-time $99 audit of your MCP server setup for B2B AI teams.
 - [Security & Privacy](https://narrowband.us.ci/security/): Local-only stdio execution, denied-tool interception, and preserved MCP safety annotations.
 
 ## Key Facts
 
 - Package: `@narrowband/proxy` (MIT)
 - CLI: `npx @narrowband/proxy -- <your-mcp-server-command>`
+- Supported Clients: Claude Code, Cursor, Claude Desktop, Windsurf, n8n
 - Contact: hello@narrowband.us.ci

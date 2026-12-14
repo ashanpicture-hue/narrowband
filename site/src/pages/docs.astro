@@ -1,6 +1,8 @@
 ---
 import "../styles/fonts.css";
 import "../styles/global.css";
+import Analytics from "../components/Analytics.astro";
+import ConsentBanner from "../components/ConsentBanner.astro";
 ---
 <!doctype html>
 <html lang="en">
@@ -34,6 +36,7 @@ import "../styles/global.css";
       }
     ]
   })} />
+  <Analytics />
 </head>
 <body>
   <header class="panel" style="padding-bottom: 1rem;">
@@ -91,5 +94,6 @@ narrowband audit <mcp.json>                    # Measure upfront token tax per s
       See <a href="/benchmarks/">Benchmarks</a> for measured token reductions or <a href="/security/">Security</a> for how Narrowband handles local-only execution and tool safety hints.
     </p>
   </main>
+  <ConsentBanner />
 </body>
 </html>

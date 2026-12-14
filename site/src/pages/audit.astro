@@ -3,13 +3,16 @@ import "@fontsource-variable/inter";
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "../styles/global.css";
+import Analytics from "../components/Analytics.astro";
+import ConsentBanner from "../components/ConsentBanner.astro";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Terminal, MousePointer2, Monitor, Workflow, Plus, Server, Layers, Boxes, Network, Coins, Wallet, Target, Scissors, CheckCheck, Mail, Phone } from "lucide-react";
 
-// Where submissions go: any endpoint that accepts a JSON POST (Formspree, Web3Forms, your API).
-// Set PUBLIC_AUDIT_ENDPOINT in .env. Without it the form opens a pre-filled email instead.
+// Where submissions go: Supabase (via PUBLIC_SUPABASE_URL & PUBLIC_SUPABASE_ANON_KEY),
+// or any JSON POST endpoint (PUBLIC_AUDIT_ENDPOINT), or a pre-filled email fallback.
 const endpoint = import.meta.env.PUBLIC_AUDIT_ENDPOINT ?? "";
+const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
 const clients = ["Claude Code", "Cursor", "Claude Desktop", "Windsurf / n8n", "Other"];
 const counts = ["1–2 servers", "3–5 servers", "6–10 servers", "10+ servers"];
@@ -30,6 +33,28 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
   <meta name="description" content="Four quick questions to book a one-time $99 Narrowband audit of your MCP setup." />
   <link rel="canonical" href="https://narrowband.us.ci/audit/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <script type="application/ld+json" set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://narrowband.us.ci/" },
+          { "@type": "ListItem", "position": 2, "name": "MCP Token Audit", "item": "https://narrowband.us.ci/audit/" }
+        ]
+      },
+      {
+        "@type": "Service",
+        "name": "Narrowband MCP Token Audit",
+        "description": "One-time $99 audit of your MCP server setup to reduce token overhead and API costs.",
+        "url": "https://narrowband.us.ci/audit/",
+        "provider": { "@type": "Organization", "name": "Narrowband" },
+        "offers": { "@type": "Offer", "price": "99", "priceCurrency": "USD" }
+      }
+    ]
+  })} />
+  {turnstileSiteKey && <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+  <Analytics />
 </head>
 <body class="ob">
   <header class="ob-top">
@@ -78,6 +103,8 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
         <label class="ob-field" id="email-wrap">Work or personal email<input type="email" name="email" autocomplete="email" placeholder="you@company.com" /></label>
         <label class="ob-field" id="phone-wrap" hidden>Phone, with country code<input type="tel" name="phone" autocomplete="tel" placeholder="+92 300 1234567" /></label>
         <label class="ob-field">Company website or portfolio (optional)<input type="text" name="website" inputmode="url" autocomplete="url" placeholder="company.com" maxlength="200" /></label>
+        <label class="ob-opt" style="margin-top:12px"><input type="checkbox" name="marketing_opt_in" value="true" /><span>Yes, email me updates and marketing content</span></label>
+        {turnstileSiteKey && <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" style="margin-top:14px"></div>}
         <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" class="ob-trap" aria-hidden="true" />
         <p class="ob-hint">Used only for your audit. <a href="/privacy/">Privacy policy</a></p>
       </fieldset>
@@ -99,6 +126,7 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
   </main>
 
   <script>
+    import { supabase, sanitizeAuditPayload } from "../lib/supabase";
     const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
     const form = $<HTMLFormElement>("audit");
     const steps = [...form.querySelectorAll<HTMLFieldSetElement>(".ob-step")];
@@ -117,6 +145,8 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
         servers: get("servers"), goals: d.getAll("goals").map(String), via,
         email: via === "email" ? get("email") : "", phone: via === "phone" ? get("phone") : "",
         website: get("website"),
+        marketing_opt_in: d.get("marketing_opt_in") === "true",
+        turnstile_token: get("cf-turnstile-response"),
       };
     };
 
@@ -203,27 +233,57 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
       if (field("_gotcha").value) return;
 
       const a = answers();
+      const hasTurnstile = Boolean(form.querySelector(".cf-turnstile"));
+      if (hasTurnstile && !a.turnstile_token) {
+        $("error").textContent = "Please complete the human verification check.";
+        return;
+      }
+
       const lines = [
         `Client: ${a.client}${a.other ? ` (${a.other})` : ""}`, `MCP servers: ${a.servers}`,
         `Priorities: ${a.goals.join(", ")}`, a.via === "email" ? `Email: ${a.email}` : `Phone: ${a.phone}`,
         a.website ? `Website: ${a.website}` : "",
+        `Marketing opt-in: ${a.marketing_opt_in ? "Yes" : "No"}`,
       ].filter(Boolean).join("\n");
       const url = form.dataset.endpoint;
 
-      if (!url) {
+      if (!supabase && !url) {
         location.href = `mailto:hello@narrowband.us.ci?subject=${encodeURIComponent("Narrowband Audit")}&body=${encodeURIComponent(lines)}`;
         return finish("One last step", "We opened an email with your answers. Press send in your mail app. If nothing opened, email your answers to hello@narrowband.us.ci.");
       }
       const next = $<HTMLButtonElement>("next");
       next.disabled = true; next.textContent = "Sending…";
       try {
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ ...a, goals: a.goals.join(", "), summary: lines }),
-        });
-        if (!res.ok) throw new Error(String(res.status));
+        if (supabase) {
+          const payload = sanitizeAuditPayload({
+            client: a.client,
+            other_client: a.other || null,
+            servers: a.servers,
+            goals: a.goals,
+            contact_via: a.via === "phone" ? "phone" : "email",
+            email: a.email || null,
+            phone: a.phone || null,
+            website: a.website || null,
+            marketing_opt_in: a.marketing_opt_in,
+            turnstile_token: a.turnstile_token || "not_configured",
+          });
+          const { error: dbError } = await supabase.from("audits").insert([payload]);
+          if (dbError) throw new Error(dbError.message);
+        } else if (url) {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ ...a, goals: a.goals.join(", "), summary: lines }),
+          });
+          if (!res.ok) throw new Error(String(res.status));
+        }
         try { sessionStorage.removeItem(KEY); } catch {}
+        (window as any).nbTrack?.("audit_submitted", {
+          client_type: a.client,
+          server_count: a.servers,
+          contact_via: a.via,
+          marketing_opt_in: a.marketing_opt_in,
+        });
         finish("Request received", "Thanks. We will contact you with the next steps for your audit.");
       } catch {
         $("error").textContent = "That did not send. Try again, or email hello@narrowband.us.ci.";
@@ -240,11 +300,14 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
         for (const name of ["client", "servers", "via"]) inputs(name).forEach((i) => { if (saved[name]) i.checked = i.value === saved[name]; });
         goals.forEach((g) => (g.checked = saved.goals?.includes(g.value) ?? false));
         for (const name of ["other", "email", "phone", "website"]) field(name).value = saved[name] ?? "";
+        const optIn = field("marketing_opt_in");
+        if (optIn) optIn.checked = Boolean(saved.marketing_opt_in);
       }
     } catch {}
     form.noValidate = true;
     sync();
     show(history.state?.step ?? 0, false);
   </script>
+  <ConsentBanner />
 </body>
 </html>

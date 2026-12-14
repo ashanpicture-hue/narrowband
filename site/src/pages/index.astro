@@ -4,6 +4,8 @@ import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "../styles/global.css";
+import Analytics from "../components/Analytics.astro";
+import ConsentBanner from "../components/ConsentBanner.astro";
 import { loadBenchResults } from "../lib/bench";
 const { rows, isPlaceholder } = loadBenchResults();
 const servers = [["GitHub",18200,2350],["Slack",8900,1240],["Linear",7300,1060],["Postgres",6400,880],["Playwright",4180,580]] as const;
@@ -89,6 +91,7 @@ const faq = [
   })} />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="description" content="A drop-in MCP proxy for B2B AI teams running GitHub, Slack, Postgres, Linear and more. Slims tool schemas and caps oversized responses to cut your token bill." />
+  <Analytics />
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -105,7 +108,7 @@ const faq = [
 
   <main id="main">
   <header class="hero" id="top">
-    <video data-speed="-0.25" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260424_064411_9e9d7f84-9277-41f4-ab10-59172d89e6be.mp4" poster="https://images.unsplash.com/photo-1557683316-973673baf926?w=1600&q=60" autoplay loop muted playsinline aria-hidden="true"></video>
+    <video data-speed="-0.25" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260424_064411_9e9d7f84-9277-41f4-ab10-59172d89e6be.mp4" poster="https://images.unsplash.com/photo-1557683316-973673baf926?w=1600&q=60" preload="auto" autoplay loop muted playsinline aria-hidden="true"></video>
     <span class="eyebrow intro" style="--d:0">MCP context-diet proxy for B2B AI teams</span>
     <h1><span class="line"><span style="--d:1">Stop paying for <em>tools</em></span></span> <span class="line"><span style="--d:2">nobody called</span></span></h1>
     <p class="lede intro" style="--d:4">Running 4 to 6 MCP servers? Narrowband sits between your AI client and your servers and cuts 70 to 90% of the token overhead, with no code changes.</p>
@@ -230,7 +233,22 @@ const faq = [
     const $ = (id: string) => document.getElementById(id)!;
     const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still) document.querySelector("video")!.pause();
+    const heroVideo = document.querySelector<HTMLVideoElement>(".hero video");
+    if (heroVideo) {
+      const showVideo = () => heroVideo.classList.add("ready");
+      if (still) {
+        heroVideo.pause();
+        showVideo();
+      } else {
+        if (heroVideo.readyState >= 2) showVideo();
+        else {
+          heroVideo.addEventListener("canplay", showVideo, { once: true });
+          heroVideo.addEventListener("loadeddata", showVideo, { once: true });
+          heroVideo.addEventListener("error", showVideo, { once: true });
+        }
+        heroVideo.play().catch(() => {});
+      }
+    }
 
     // Hero calculator
     const srv = [...document.querySelectorAll<HTMLButtonElement>(".srv")];
@@ -372,5 +390,6 @@ const faq = [
     addEventListener("scroll", onScroll, { passive: true });
     frame();
   </script>
+  <ConsentBanner />
 </body>
 </html>
