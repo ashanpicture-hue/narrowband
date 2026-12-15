@@ -7,7 +7,7 @@
 [![Node.js](https://img.shields.io/node/v/@narrowband/proxy.svg)](https://nodejs.org/)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ashanpicture-hue/narrowband/main/site/public/narrowband.png" alt="Narrowband" width="120" />
+  <img src="[https://raw.githubusercontent.com/ashanpicture-hue/narrowband/main/site/public/narrowband.jiff]" alt="Narrowband" width="120" />
 </p>
 
 **Drop-in stdio MCP proxy that slims tool definitions and bounds oversized responses so AI agents spend tokens on the task, not the tooling.**
