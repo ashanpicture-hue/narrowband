@@ -10,12 +10,12 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        # Change to the folder holding the proxy's package.json, e.g. packages/proxy
-        working-directory: .
     steps:
       - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
 
       - uses: actions/setup-node@v5
         with:
@@ -23,17 +23,17 @@ jobs:
           registry-url: https://npm.pkg.github.com
           scope: "@ashanpicture-hue"
 
-      - run: npm ci
+      - run: pnpm install --frozen-lockfile
 
-      - run: npm run build --if-present
+      - run: pnpm -F @narrowband/proxy build
 
       # Renames only inside this CI run; your npmjs package is unchanged
-      - run: |
+      - working-directory: packages/proxy
+        run: |
           npm pkg set name=@ashanpicture-hue/proxy
-          npm pkg set repository.type=git
-          npm pkg set repository.url=git+https://github.com/ashanpicture-hue/narrowband.git
-          npm pkg delete publishConfig.registry
+          npm pkg delete publishConfig.provenance
 
-      - run: npm publish
+      - run: npm publish --ignore-scripts
+        working-directory: packages/proxy
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
