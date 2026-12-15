@@ -1,4 +1,5 @@
-import { getEncoding, type Tiktoken } from "js-tiktoken";
+import { Tiktoken } from "js-tiktoken/lite";
+import cl100k_base from "js-tiktoken/ranks/cl100k_base";
 
 let cachedEncoder: Tiktoken | null = null;
 
@@ -7,7 +8,7 @@ let cachedEncoder: Tiktoken | null = null;
  */
 function getEncoder(): Tiktoken {
   if (!cachedEncoder) {
-    cachedEncoder = getEncoding("cl100k_base");
+    cachedEncoder = new Tiktoken(cl100k_base);
   }
   return cachedEncoder;
 }

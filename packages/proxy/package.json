@@ -7,6 +7,10 @@
     "model-context-protocol",
     "mcp-proxy",
     "mcp-server",
+    "mcp-token-usage",
+    "context-bloat",
+    "mcp-optimizer",
+    "tool-schema",
     "tokens",
     "token-optimization",
     "context-window",
@@ -14,10 +18,16 @@
     "response-bounding",
     "proxy",
     "claude",
+    "claude-desktop",
     "claude-code",
+    "cline",
+    "vscode",
+    "gemini-cli",
     "cursor",
     "windsurf",
     "n8n",
+    "openai",
+    "anthropic",
     "llm",
     "ai-agents"
   ],
@@ -38,6 +48,16 @@
   },
   "main": "./dist/proxy.js",
   "types": "./dist/proxy.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/proxy.d.ts",
+      "import": "./dist/proxy.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "files": [
     "dist",
     "README.md",
@@ -49,7 +69,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "tsc -p tsconfig.json && vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prepublishOnly": "npm test"
   },
   "dependencies": {
     "cross-spawn": "^7.0.6",

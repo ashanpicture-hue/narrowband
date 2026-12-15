@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { copyFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
@@ -58,7 +57,7 @@ function runWrap(args: string[]): number {
 
   const absIn = resolve(filePath);
   const raw = JSON.parse(readFileSync(absIn, "utf8")) as {
-    mcpServers?: Record<string, { command: string; args?: string[]; env?: Record<string, string> }>;
+    mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string }>;
   };
 
   if (!raw.mcpServers || typeof raw.mcpServers !== "object") {
@@ -66,9 +65,11 @@ function runWrap(args: string[]): number {
     return 1;
   }
 
-  if (outPath === filePath) copyFileSync(absIn, `${absIn}.bak`);
-
   for (const [name, srv] of Object.entries(raw.mcpServers)) {
+    if (!srv.command) {
+      process.stderr.write(`narrowband wrap: skipping "${name}" (no "command" field; non-stdio servers are not wrapped).\n`);
+      continue;
+    }
     if (srv.command === "npx" && srv.args?.some((a) => a.startsWith("@narrowband/proxy"))) {
       continue;
     }
@@ -206,9 +207,6 @@ async function runAudit(args: string[]): Promise<number> {
   rows.push(
     `You are burning ~${totalBefore.toLocaleString("en-US")} approx. tokens/turn on tool definitions.`
   );
-  rows.push(
-    "Pro unlocks progressive disclosure, result pagination, and auto-generated optimized configs."
-  );
 
   process.stdout.write(rows.join("\n") + "\n");
   return 0;
@@ -246,7 +244,7 @@ async function main(): Promise<void> {
     if (argv.includes("--optimize")) {
       const pro = await loadPro();
       if (!pro?.runAudit) {
-        process.stderr.write("`audit --optimize` is a Pro feature: https://narrowband.dev\n");
+        process.stderr.write("`audit --optimize` is a Pro feature: https://narrowband.us.ci\n");
         process.exit(2);
       }
       process.exit(await pro.runAudit(argv.slice(1)));

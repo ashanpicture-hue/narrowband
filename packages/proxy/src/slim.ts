@@ -67,14 +67,25 @@ function cleanToolDescription(raw: string, maxChars: number): string {
     .filter(Boolean);
 
   if (sentences.length > 0) {
-    const kept = [sentences[0]];
-    for (let i = 1; i < sentences.length; i++) {
-      if (CONSTRAINT_RE.test(sentences[i])) {
-        kept.push(sentences[i]);
-      }
+    const lead = sentences[0];
+    const constraints = sentences.slice(1).filter((s) => CONSTRAINT_RE.test(s));
+    if (constraints.length === 0) {
+      let out = lead;
+      if (!/[.!?]$/.test(out)) out += ".";
+      return truncateOnWord(out, maxChars);
     }
-    text = kept.join(". ");
-    if (!/[.!?]$/.test(text)) text += ".";
+
+    let constraintText = constraints.join(". ");
+    if (!/[.!?]$/.test(constraintText)) constraintText += ".";
+
+    // Truncate the non-constraint lead sentence first so constraint sentences stay intact.
+    const leadBudget = maxChars - constraintText.length - 2;
+    if (leadBudget >= 20) {
+      const trimmedLead = truncateOnWord(lead, leadBudget);
+      const sep = /[.!?…]$/.test(trimmedLead) ? " " : ". ";
+      return `${trimmedLead}${sep}${constraintText}`;
+    }
+    return truncateOnWord(constraintText, maxChars);
   }
 
   return truncateOnWord(text, maxChars);
