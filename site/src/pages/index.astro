@@ -86,6 +86,14 @@ const faq = [
           { "@type": "Offer", "price": "0", "priceCurrency": "USD", "name": "Free (MIT)" },
           { "@type": "Offer", "price": "49", "priceCurrency": "USD", "name": "Pro (Team/Month)" }
         ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": faq.map(([q, a]) => ({
+          "@type": "Question",
+          "name": q,
+          "acceptedAnswer": { "@type": "Answer", "text": a }
+        }))
       }
     ]
   })} />

@@ -62,6 +62,15 @@ import ConsentBanner from "../components/ConsentBanner.astro";
       <li><strong>Zero telemetry:</strong> Savings logs are written locally to <code>~/.narrowband/savings.jsonl</code> with automatic 5 MB rotation.</li>
     </ul>
 
+    <h2>Threat Model &amp; Verification</h2>
+    <p>
+      Because Narrowband operates strictly as a local <code>stdio</code> wrapper between your AI client and child MCP processes, there is no hosted proxy, no cloud relay, and no prompt logging.
+    </p>
+    <ul>
+      <li><strong>Verify zero egress:</strong> Run <code>narrowband --dry-run -- &lt;server&gt;</code> under any local firewall or network monitor—no outbound sockets are opened.</li>
+      <li><strong>Offline Team licensing:</strong> Team licenses use signed Ed25519 tokens verified locally, with at most an optional daily check.</li>
+    </ul>
+
     <p>
       Explore the <a href="/docs/">CLI &amp; Config Reference</a> or inspect our <a href="/benchmarks/">Measured Benchmarks</a>.
     </p>

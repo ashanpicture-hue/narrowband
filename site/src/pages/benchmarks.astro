@@ -80,6 +80,18 @@ const { rows, isPlaceholder } = loadBenchResults();
 # or measure your own mcp.json directly:
 npx @narrowband/proxy audit ~/.cursor/mcp.json`}</code></pre>
 
+    <h2>Why MCP Token Overhead Compounds</h2>
+    <p>
+      Most MCP clients inject the full <code>tools/list</code> catalog into the system prompt on <strong>every single turn</strong> of a conversation. A 5-server setup (GitHub, Slack, Linear, Postgres, Playwright) can burn ~45,000 tokens before you type a word—meaning a 10-turn session pays 450,000 input tokens just to keep tool definitions in context.
+    </p>
+
+    <h2>Methodology</h2>
+    <ul>
+      <li><strong>Tokenizer:</strong> <code>js-tiktoken</code> (<code>cl100k_base</code>) on the exact serialized JSON-RPC payload.</li>
+      <li><strong>Schema preservation:</strong> Every required and optional parameter name, type, and enum stays intact; only verbose prose descriptions and redundant JSON Schema metadata are slimmed.</li>
+      <li><strong>Response bounding:</strong> <code>tools/call</code> outputs are capped at 2,000 tokens by default (configurable per tool), while <code>isError: true</code> responses are never truncated.</li>
+    </ul>
+
     <p>
       Read the <a href="/docs/">CLI &amp; Config Reference</a> to tune per-tool budgets, or review our <a href="/security/">Security &amp; Privacy Architecture</a>.
     </p>

@@ -90,6 +90,14 @@ narrowband audit <mcp.json>                    # Measure upfront token tax per s
   }
 }`}</code></pre>
 
+    <h2>Client Setup Guides</h2>
+    <ul>
+      <li><strong>Claude Code:</strong> Run <code>npx @narrowband/proxy wrap ~/.claude.json</code> (or project <code>.mcp.json</code>) to wrap all stdio servers automatically.</li>
+      <li><strong>Cursor:</strong> Run <code>npx @narrowband/proxy wrap ~/.cursor/mcp.json</code> and restart Cursor's MCP panel.</li>
+      <li><strong>Claude Desktop &amp; Windsurf:</strong> Point <code>wrap</code> at your client's <code>mcp_config.json</code> / <code>claude_desktop_config.json</code>.</li>
+      <li><strong>Dry-run first:</strong> Pass <code>--dry-run</code> to log exact token savings to <code>~/.narrowband/savings.jsonl</code> without modifying any payloads.</li>
+    </ul>
+
     <p>
       See <a href="/benchmarks/">Benchmarks</a> for measured token reductions or <a href="/security/">Security</a> for how Narrowband handles local-only execution and tool safety hints.
     </p>
