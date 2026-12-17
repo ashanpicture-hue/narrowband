@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/ashanpicture-hue/narrowband/actions/workflows/ci.yml/badge.svg)](https://github.com/ashanpicture-hue/narrowband/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/node/v/@narrowband/proxy.svg)](https://nodejs.org/)
+[![Listed on AgentSidekick](https://www.agentsidekick.dev/badge.svg)](https://www.agentsidekick.dev/products/ashanpicture-hue-narrowband/)
 
 <p align="center">
   <img src="[https://raw.githubusercontent.com/ashanpicture-hue/narrowband/main/site/public/narrowband.jiff]" alt="Narrowband" width="120" />
