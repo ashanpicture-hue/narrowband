@@ -13,6 +13,36 @@ p{text-wrap:pretty}
 code,pre{font-family:"JetBrains Mono",monospace;font-size:.8125rem}
 .skip{position:absolute;left:-999px}.skip:focus{left:20px;top:8px;z-index:40;background:#fff;padding:8px 12px;border-radius:8px}
 
+/* preloader */
+.preloader{position:fixed;inset:0;z-index:100;display:none;place-items:center;pointer-events:none;overflow:hidden;contain:layout style paint;touch-action:none}
+.motion .preloader{display:grid;will-change:opacity;animation:nb-preloader-exit 1.35s cubic-bezier(.76,0,.24,1) forwards}
+.preloader-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.preloader-logo-group{transform-origin:0 0;will-change:transform;animation:nb-cutout-scale 1.35s cubic-bezier(.76,0,.24,1) forwards}
+.preloader-accent{position:relative;width:clamp(72px,14vw,116px);height:auto;will-change:transform,opacity;animation:nb-accent-pulse 1.35s cubic-bezier(.76,0,.24,1) forwards}
+@keyframes nb-cutout-scale{
+  0%{transform:translate3d(500px,500px,0) scale(.42)}
+  32%{transform:translate3d(500px,500px,0) scale(.46)}
+  100%{transform:translate3d(500px,500px,0) scale(28)}
+}
+@media (max-width:640px){
+  .preloader-accent{width:clamp(56px,16vw,84px)}
+  @keyframes nb-cutout-scale{
+    0%{transform:translate3d(500px,500px,0) scale(.34)}
+    32%{transform:translate3d(500px,500px,0) scale(.38)}
+    100%{transform:translate3d(500px,500px,0) scale(34)}
+  }
+}
+@keyframes nb-accent-pulse{
+  0%{opacity:1;transform:scale(.92)}
+  32%{opacity:1;transform:scale(1)}
+  58%{opacity:0;transform:scale(1.6)}
+  100%{opacity:0;transform:scale(2)}
+}
+@keyframes nb-preloader-exit{
+  0%,82%{opacity:1;visibility:visible}
+  100%{opacity:0;visibility:hidden}
+}
+
 /* nav */
 .nav{position:sticky;top:12px;z-index:30;display:flex;align-items:center;gap:24px;max-width:780px;margin:0 auto -68px;top:max(16px,env(safe-area-inset-top));padding:8px 8px 8px 12px;background:#ffffffe8;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:99px;box-shadow:0 6px 24px #0b0f1a12;font-size:.875rem}
 .brand{display:flex;align-items:center;gap:10px;margin-right:auto;white-space:nowrap}.brand img{display:block;border-radius:8px}

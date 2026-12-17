@@ -102,6 +102,30 @@ const faq = [
   <Analytics />
 </head>
 <body>
+  <div id="preloader" class="preloader" aria-hidden="true">
+    <svg class="preloader-svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <mask id="nb-cutout-mask">
+          <rect width="1000" height="1000" fill="white" />
+          <g class="preloader-logo-group" transform="translate(500 500)">
+            <g transform="translate(-128 -128)">
+              <path
+                fill="black"
+                d="M32 48H96L160 112H224V144H160L96 208H32V176H80L112 144H32V112H112L80 80H32Z"
+              />
+            </g>
+          </g>
+        </mask>
+      </defs>
+      <rect width="1000" height="1000" fill="#0b0f1a" mask="url(#nb-cutout-mask)" />
+    </svg>
+    <svg class="preloader-accent" viewBox="0 0 256 256">
+      <path
+        fill="#ef4d23"
+        d="M32 48H96L160 112H224V144H160L96 208H32V176H80L112 144H32V112H112L80 80H32Z"
+      />
+    </svg>
+  </div>
   <a class="skip" href="#main">Skip to content</a>
   <nav class="nav" aria-label="Main">
     <a class="brand" href="#top"><img src="/favicon.svg" width="30" height="30" alt="" /><b>Narrowband</b></a>
