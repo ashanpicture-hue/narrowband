@@ -1,6 +1,6 @@
 # Narrowband
 
-![Narrowband](https://raw.githubusercontent.com/ashanpicture-hue/narrowband/main/assets/narrowband.png)
+![Narrowband](https://raw.githubusercontent.com/ashanpicture-hue/narrowband/blob/main/narrowband.jfif)
 
 [![npm](https://img.shields.io/npm/v/@narrowband/proxy)](https://www.npmjs.com/package/@narrowband/proxy)
 [![downloads](https://img.shields.io/npm/dw/@narrowband/proxy)](https://www.npmjs.com/package/@narrowband/proxy)
