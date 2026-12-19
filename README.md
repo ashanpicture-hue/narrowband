@@ -1,6 +1,6 @@
 # Narrowband
 
-![Narrowband](https://raw.githubusercontent.com/ashanpicture-hue/narrowband/main/assets/narrowband.png)
+![Narrowband](https://raw.githubusercontent.com/ashanpicture-hue/narrowband/blob/main/narrowband.jfif)
 
 **Only what the model needs.**
 
