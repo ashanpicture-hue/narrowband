@@ -9,3 +9,7 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - '@fontsource-variable/inter@5.3.2'
+  - '@modelcontextprotocol/server-everything@2.5.0'
+  - '@modelcontextprotocol/server-filesystem@2.5.0'
+  - '@modelcontextprotocol/server-memory@2.2.4'
+  - '@modelcontextprotocol/server-sequential-thinking@2.2.2'
