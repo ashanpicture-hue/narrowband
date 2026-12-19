@@ -6,6 +6,19 @@ import { z } from "zod";
 const own = <T>(o: Record<string, T>, k: string): T | undefined =>
   Object.hasOwn(o, k) ? o[k] : undefined;
 
+/**
+ * Tools whose output is usually file content the model may edit or re-write.
+ * Cutting the middle out of such output is dangerous, so they are never bounded
+ * unless you remove them via `boundExclude` in your config.
+ */
+export const DEFAULT_BOUND_EXCLUDE = [
+  "read_file",
+  "read_text_file",
+  "read_multiple_files",
+  "read_media_file",
+  "get_file_contents",
+];
+
 const ToolBudgetSchema = z.object({
   maxResponseTokens: z.number().int().min(0).optional(),
 });
@@ -17,6 +30,7 @@ const ServerConfigSchema = z.object({
   descMaxChars: z.number().int().min(1).optional(),
   slim: z.boolean().optional(),
   bound: z.boolean().optional(),
+  boundExclude: z.array(z.string()).optional(),
   keepOutputSchema: z.boolean().optional(),
   tools: z.record(z.string(), ToolBudgetSchema).optional(),
 });
@@ -26,6 +40,7 @@ const DefaultsSchema = z.object({
   descMaxChars: z.number().int().min(1).default(160),
   slim: z.boolean().default(true),
   bound: z.boolean().default(true),
+  boundExclude: z.array(z.string()).default([...DEFAULT_BOUND_EXCLUDE]),
   keepOutputSchema: z.boolean().default(false),
 });
 
@@ -33,7 +48,6 @@ export const NarrowbandConfigSchema = z.object({
   defaults: DefaultsSchema.prefault({}),
   servers: z.record(z.string(), ServerConfigSchema).default({}),
   profiles: z.record(z.string(), z.record(z.string(), ServerConfigSchema)).default({}),
-  license: z.string().optional(),
 });
 
 export type ToolBudgetConfig = z.infer<typeof ToolBudgetSchema>;
@@ -46,6 +60,7 @@ export interface ResolvedServerConfig {
   descMaxChars: number;
   slim: boolean;
   bound: boolean;
+  boundExclude: string[];
   keepOutputSchema: boolean;
   allow?: string[];
   deny?: string[];
@@ -55,7 +70,8 @@ export interface ResolvedServerConfig {
 /**
  * Loads and validates narrowband.json from explicit path, ./narrowband.json, or ~/.narrowband/config.json.
  * Returns zero-config defaults if no file exists.
- * Exits with code 1 on invalid JSON or schema validation failure.
+ * Throws an Error with a readable message on a missing explicit path, invalid JSON,
+ * or schema validation failure (the CLI prints it and exits with code 1).
  */
 export function loadConfig(explicitPath?: string): NarrowbandConfig {
   const candidates = explicitPath
@@ -115,10 +131,8 @@ export function resolveServerConfig(
   }
 ): ResolvedServerConfig {
   const baseServer = own(config.servers, serverName) ?? {};
-  const profileServer =
-    overrides?.profile && config.profiles[overrides.profile]
-      ? own(config.profiles[overrides.profile], serverName) ?? {}
-      : {};
+  const profileMap = overrides?.profile ? own(config.profiles, overrides.profile) : undefined;
+  const profileServer = (profileMap ? own(profileMap, serverName) : undefined) ?? {};
 
   return {
     maxResponseTokens:
@@ -141,6 +155,10 @@ export function resolveServerConfig(
       profileServer.bound ??
       baseServer.bound ??
       config.defaults.bound,
+    boundExclude:
+      profileServer.boundExclude ??
+      baseServer.boundExclude ??
+      config.defaults.boundExclude,
     keepOutputSchema:
       profileServer.keepOutputSchema ??
       baseServer.keepOutputSchema ??

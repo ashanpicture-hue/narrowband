@@ -7,6 +7,7 @@ export interface ParsedProxyArgs {
   bound?: boolean;
   logPath?: string;
   profile?: string;
+  quiet?: boolean;
   dryRun: boolean;
   childCmd: string;
   childArgs: string[];
@@ -21,7 +22,7 @@ const VALUE_FLAGS = new Set([
   "--profile",
 ]);
 
-const BOOL_FLAGS = new Set(["--no-slim", "--no-bound", "--dry-run"]);
+const BOOL_FLAGS = new Set(["--no-slim", "--no-bound", "--dry-run", "--quiet"]);
 
 /**
  * Parses proxy CLI arguments, supporting both `-- <cmd> [args...]` and
@@ -67,19 +68,33 @@ export function parseProxyArgs(argv: string[]): ParsedProxyArgs {
     childArgs: childParts.slice(1),
   };
 
+  const takeValue = (i: number, flag: string): string => {
+    const v = opts[i + 1];
+    if (v === undefined) {
+      throw new Error(`option "${flag}" requires a value (received args: ${JSON.stringify(argv)}).`);
+    }
+    return v;
+  };
+
   for (let i = 0; i < opts.length; i++) {
     const flag = opts[i];
-    if (flag === "--name") parsed.name = opts[++i];
-    else if (flag === "--config") parsed.configPath = opts[++i];
-    else if (flag === "--max-response-tokens") {
-      const raw = opts[++i];
+    if (flag === "--name") {
+      parsed.name = takeValue(i, flag);
+      i++;
+    } else if (flag === "--config") {
+      parsed.configPath = takeValue(i, flag);
+      i++;
+    } else if (flag === "--max-response-tokens") {
+      const raw = takeValue(i, flag);
+      i++;
       const val = Number(raw);
       if (!Number.isInteger(val) || val < 0) {
         throw new Error(`invalid --max-response-tokens "${raw}": expected a non-negative integer.`);
       }
       parsed.maxResponseTokens = val;
     } else if (flag === "--desc-max-chars") {
-      const raw = opts[++i];
+      const raw = takeValue(i, flag);
+      i++;
       const val = Number(raw);
       if (!Number.isInteger(val) || val < 1) {
         throw new Error(`invalid --desc-max-chars "${raw}": expected a positive integer.`);
@@ -87,13 +102,58 @@ export function parseProxyArgs(argv: string[]): ParsedProxyArgs {
       parsed.descMaxChars = val;
     } else if (flag === "--no-slim") parsed.slim = false;
     else if (flag === "--no-bound") parsed.bound = false;
-    else if (flag === "--log") parsed.logPath = opts[++i];
-    else if (flag === "--profile") parsed.profile = opts[++i];
-    else if (flag === "--dry-run") parsed.dryRun = true;
+    else if (flag === "--quiet") parsed.quiet = true;
+    else if (flag === "--log") {
+      parsed.logPath = takeValue(i, flag);
+      i++;
+    } else if (flag === "--profile") {
+      parsed.profile = takeValue(i, flag);
+      i++;
+    } else if (flag === "--dry-run") parsed.dryRun = true;
     else {
       throw new Error(`unknown option "${flag}" (received args: ${JSON.stringify(argv)}). Run with --help for usage.`);
     }
   }
 
   return parsed;
+}
+
+export interface FlagSpec {
+  value: string[];
+  bool: string[];
+}
+
+export interface ParsedFlags {
+  positionals: string[];
+  values: Record<string, string>;
+  flags: Set<string>;
+}
+
+/**
+ * Small strict flag parser for the sub-commands (wrap, audit, report, ...).
+ * Supports `--flag value` and `--flag=value`; rejects unknown options.
+ */
+export function parseFlags(argv: string[], spec: FlagSpec): ParsedFlags {
+  const out: ParsedFlags = { positionals: [], values: {}, flags: new Set() };
+  for (let i = 0; i < argv.length; i++) {
+    let arg = argv[i];
+    let inline: string | undefined;
+    if (arg.startsWith("--") && arg.includes("=")) {
+      const eq = arg.indexOf("=");
+      inline = arg.slice(eq + 1);
+      arg = arg.slice(0, eq);
+    }
+    if (spec.value.includes(arg)) {
+      const v = inline ?? argv[++i];
+      if (v === undefined) throw new Error(`option "${arg}" requires a value.`);
+      out.values[arg] = v;
+    } else if (spec.bool.includes(arg)) {
+      out.flags.add(arg);
+    } else if (arg.startsWith("-") && arg.length > 1) {
+      throw new Error(`unknown option "${arg}". Run with --help for usage.`);
+    } else {
+      out.positionals.push(argv[i]);
+    }
+  }
+  return out;
 }

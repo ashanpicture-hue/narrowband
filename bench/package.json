@@ -11,6 +11,10 @@
     "@narrowband/proxy": "workspace:*"
   },
   "devDependencies": {
+    "@modelcontextprotocol/server-everything": "^2.5.0",
+    "@modelcontextprotocol/server-filesystem": "^2.5.0",
+    "@modelcontextprotocol/server-memory": "^2.2.4",
+    "@modelcontextprotocol/server-sequential-thinking": "^2.2.2",
     "@types/node": "^22.10.0",
     "typescript": "^5.7.2"
   }

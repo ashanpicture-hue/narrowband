@@ -1,25 +1,37 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
-import { spawn } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { createInterface } from "node:readline";
-import { loadConfig, resolveServerConfig, NarrowbandConfigSchema } from "./config.js";
+import { loadConfig, resolveServerConfig } from "./config.js";
 import { formatReport } from "./log.js";
 import { NarrowbandProxy } from "./proxy.js";
-import { parseProxyArgs } from "./args.js";
-import { slimToolsList } from "./slim.js";
-import { countJsonTokens } from "./tokens.js";
-import { loadPro } from "./pro.js";
+import { parseFlags, parseProxyArgs } from "./args.js";
+import {
+  buildSuggestedConfig,
+  formatAuditTable,
+  formatHeaviest,
+  formatShare,
+  measureServer,
+  summarizeAudit,
+  type AuditRow,
+} from "./audit.js";
+import { findServerMaps, parseJsonLoose, unwrapServers, wrapServers, type McpServerEntry } from "./wrap.js";
 
 const { version: VERSION } = createRequire(import.meta.url)("../package.json") as { version: string };
 
+// Change this one constant if the site moves to a new domain.
+const SITE_URL = "https://narrowband.us.ci";
+
 function printHelp(): void {
-  process.stderr.write(`Usage:
-  narrowband [options] -- <command> [args...]     Run as stdio MCP proxy
-  narrowband wrap <mcp.json> [--out file]          Rewrite client config to use narrowband
-  narrowband report [--since 7d] [--price 3.00] [--json]  Print savings from local log
-  narrowband audit <mcp.json>                      Measure upfront token tax per server (free)
+  process.stderr.write(`narrowband ${VERSION}
+
+Usage:
+  narrowband [options] -- <command> [args...]       Run as stdio MCP proxy
+  narrowband wrap <mcp.json> [--out file] [--dry-run]   Route every stdio server in a client config through narrowband
+  narrowband unwrap <mcp.json> [--out file] [--dry-run] Undo wrap
+  narrowband audit <mcp.json> [options]              Measure the upfront token tax per server
+  narrowband report [--since 7d] [--price 3.00] [--turns 50] [--json] [--include-dry-run]
+                                                     Print savings from the local log
 
 Proxy options:
   --name <id>                  Server label for logs and config lookups
@@ -31,8 +43,47 @@ Proxy options:
   --log <path>                 Savings log path
   --profile <name>             Config profile name
   --dry-run                    Measure and log without modifying messages
+  --quiet                      Do not print the startup summary line (or set NARROWBAND_QUIET=1)
+
+Audit options:
+  --config <path>              narrowband.json to apply while measuring
+  --timeout <seconds>          Per-server timeout (default: 30)
+  --suggest                    Show the heaviest tools and print a draft narrowband.json
+  --share                      Print a shareable one-paragraph summary
+  --json                       Machine-readable output
+
+Other:
+  -v, --version                Print version
   -h, --help                   Show this help
+
+narrowband never makes network calls of its own and sends no telemetry.
 `);
+}
+
+function errMsg(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function readJsonFile(path: string): { value: unknown; hadComments: boolean } {
+  let src: string;
+  try {
+    src = readFileSync(path, "utf8");
+  } catch (err) {
+    throw new Error(`cannot read ${path}: ${errMsg(err)}`);
+  }
+  try {
+    return parseJsonLoose(src);
+  } catch (err) {
+    throw new Error(`cannot parse ${path} as JSON: ${errMsg(err)}`);
+  }
+}
+
+/** Writes <path>.bak only if it does not exist yet, so a second run never destroys the original. */
+function backupOnce(path: string): string | null {
+  const bak = `${path}.bak`;
+  if (existsSync(bak)) return null;
+  writeFileSync(bak, readFileSync(path), { mode: 0o600 });
+  return bak;
 }
 
 function deriveServerName(command: string, args: string[]): string {
@@ -46,224 +97,239 @@ function deriveServerName(command: string, args: string[]): string {
   return base;
 }
 
-function runWrap(args: string[]): number {
-  const filePath = args.find((a) => !a.startsWith("-"));
-  if (!filePath) {
-    process.stderr.write("narrowband wrap: missing <mcp.json> path.\n");
+function runWrap(args: string[], mode: "wrap" | "unwrap"): number {
+  let f;
+  try {
+    f = parseFlags(args, { value: ["--out"], bool: ["--dry-run"] });
+  } catch (err) {
+    process.stderr.write(`narrowband ${mode}: ${errMsg(err)}\n`);
     return 1;
   }
-  const outIdx = args.indexOf("--out");
-  const outPath = outIdx !== -1 ? args[outIdx + 1] : filePath;
+  const filePath = f.positionals[0];
+  if (!filePath) {
+    process.stderr.write(`narrowband ${mode}: missing <mcp.json> path.\n`);
+    return 1;
+  }
 
   const absIn = resolve(filePath);
-  const raw = JSON.parse(readFileSync(absIn, "utf8")) as {
-    mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string }>;
-  };
-
-  if (!raw.mcpServers || typeof raw.mcpServers !== "object") {
-    process.stderr.write(`narrowband wrap: no "mcpServers" object found in ${absIn}.\n`);
+  let parsed;
+  try {
+    parsed = readJsonFile(absIn);
+  } catch (err) {
+    process.stderr.write(`narrowband ${mode}: ${errMsg(err)}\n`);
     return 1;
   }
 
-  for (const [name, srv] of Object.entries(raw.mcpServers)) {
-    if (!srv.command) {
-      process.stderr.write(`narrowband wrap: skipping "${name}" (no "command" field; non-stdio servers are not wrapped).\n`);
-      continue;
-    }
-    if (srv.command === "npx" && srv.args?.some((a) => a.startsWith("@narrowband/proxy"))) {
-      continue;
-    }
-    const origArgs = srv.args ?? [];
-    srv.args = ["-y", `@narrowband/proxy@${VERSION}`, "--name", name, "--", srv.command, ...origArgs];
-    srv.command = "npx";
+  const maps = findServerMaps(parsed.value);
+  if (maps.length === 0) {
+    process.stderr.write(`narrowband ${mode}: no "mcpServers" or "servers" object found in ${absIn}.\n`);
+    return 1;
   }
 
-  writeFileSync(`${absIn}.bak`, readFileSync(absIn), { mode: 0o600 });
-  writeFileSync(resolve(outPath), JSON.stringify(raw, null, 2) + "\n", "utf8");
-  process.stderr.write(`narrowband: wrote wrapped config to ${resolve(outPath)} (backup at ${absIn}.bak, mode 0600)\n`);
+  const changed: string[] = [];
+  for (const map of maps) {
+    if (mode === "wrap") {
+      const r = wrapServers(map, VERSION);
+      changed.push(...r.wrapped);
+      for (const n of r.already) process.stderr.write(`narrowband wrap: "${n}" is already wrapped.\n`);
+      for (const s of r.skipped) process.stderr.write(`narrowband wrap: skipping "${s.name}" (${s.reason}).\n`);
+    } else {
+      const r = unwrapServers(map);
+      changed.push(...r.unwrapped);
+      for (const n of r.untouched) {
+        process.stderr.write(`narrowband unwrap: could not restore "${n}" (no "--" separator found).\n`);
+      }
+    }
+  }
+
+  if (changed.length === 0) {
+    process.stderr.write(`narrowband ${mode}: nothing to do.\n`);
+    return 0;
+  }
+
+  const outPath = resolve(f.values["--out"] ?? filePath);
+  if (f.flags.has("--dry-run")) {
+    process.stderr.write(`narrowband ${mode} --dry-run: would change ${changed.join(", ")}. No files written.\n`);
+    return 0;
+  }
+
+  if (parsed.hadComments) {
+    process.stderr.write(
+      `narrowband ${mode}: warning: ${absIn} contains comments or trailing commas; they are not preserved in the rewritten file.\n`
+    );
+  }
+
+  let bakNote = "";
+  if (outPath === absIn) {
+    const bak = backupOnce(absIn);
+    bakNote = bak ? ` (backup at ${bak}, mode 0600)` : ` (kept existing backup at ${absIn}.bak)`;
+  }
+  writeFileSync(outPath, JSON.stringify(parsed.value, null, 2) + "\n", "utf8");
+  process.stderr.write(
+    `narrowband: ${mode === "wrap" ? "wrapped" : "unwrapped"} ${changed.join(", ")}; wrote ${outPath}${bakNote}\n`
+  );
   return 0;
 }
 
-async function measureServer(
-  name: string,
-  command: string,
-  args: string[],
-  env?: Record<string, string>
-): Promise<{ tools: number; before: number; after: number }> {
-  return new Promise((resolvePromise, rejectPromise) => {
-    const child = spawn(command, args, {
-      stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, ...env },
-      windowsHide: true,
+function runReport(args: string[]): number {
+  let f;
+  try {
+    f = parseFlags(args, {
+      value: ["--since", "--price", "--log", "--turns"],
+      bool: ["--json", "--include-dry-run"],
     });
-
-    child.stdin!.on("error", () => { /* EPIPE: child already exited */ });
-
-    const timer = setTimeout(() => {
-      child.kill();
-      rejectPromise(new Error(`timeout waiting for ${name}`));
-    }, 20000);
-
-    const rl = createInterface({ input: child.stdout!, crlfDelay: Infinity });
-    rl.on("line", (line) => {
-      if (!line.trim()) return;
-      try {
-        const msg = JSON.parse(line) as { id?: number; result?: Record<string, unknown> };
-        if (msg.id === 1) {
-          child.stdin!.write(
-            JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n"
-          );
-          child.stdin!.write(
-            JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }) + "\n"
-          );
-        } else if (msg.id === 2 && msg.result) {
-          clearTimeout(timer);
-          child.kill();
-          const cfg = resolveServerConfig(NarrowbandConfigSchema.parse({}), name);
-          const before = countJsonTokens(msg.result);
-          const slimmed = slimToolsList(msg.result, cfg);
-          const after = countJsonTokens(slimmed.result);
-          resolvePromise({ tools: slimmed.totalTools, before, after });
-        }
-      } catch {
-        // Ignore non-JSON lines
-      }
-    });
-
-    child.on("error", (err) => {
-      clearTimeout(timer);
-      rejectPromise(err);
-    });
-
-    child.stdin!.write(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "initialize",
-        params: {
-          protocolVersion: "2024-11-05",
-          capabilities: {},
-          clientInfo: { name: "narrowband-audit", version: "0.1.0" },
-        },
-      }) + "\n"
-    );
+  } catch (err) {
+    process.stderr.write(`narrowband report: ${errMsg(err)}\n`);
+    return 1;
+  }
+  const price = f.values["--price"] !== undefined ? Number(f.values["--price"]) : undefined;
+  const turns = f.values["--turns"] !== undefined ? Number(f.values["--turns"]) : undefined;
+  if (price !== undefined && (!Number.isFinite(price) || price < 0)) {
+    process.stderr.write(`narrowband report: invalid --price "${f.values["--price"]}".\n`);
+    return 1;
+  }
+  if (turns !== undefined && (!Number.isFinite(turns) || turns <= 0)) {
+    process.stderr.write(`narrowband report: invalid --turns "${f.values["--turns"]}".\n`);
+    return 1;
+  }
+  const report = formatReport({
+    since: f.values["--since"],
+    pricePerMillion: price,
+    turnsPerDay: turns,
+    logPath: f.values["--log"],
+    json: f.flags.has("--json"),
+    includeDryRun: f.flags.has("--include-dry-run"),
   });
+  process.stdout.write(report + "\n");
+  return 0;
 }
 
 async function runAudit(args: string[]): Promise<number> {
-  const filePath = args.find((a) => !a.startsWith("-"));
+  let f;
+  try {
+    f = parseFlags(args, {
+      value: ["--config", "--timeout"],
+      bool: ["--json", "--share", "--suggest"],
+    });
+  } catch (err) {
+    process.stderr.write(`narrowband audit: ${errMsg(err)}\n`);
+    return 1;
+  }
+  const filePath = f.positionals[0];
   if (!filePath) {
     process.stderr.write("narrowband audit: missing <mcp.json> path.\n");
     return 1;
   }
 
-  const absIn = resolve(filePath);
-  const raw = JSON.parse(readFileSync(absIn, "utf8")) as {
-    mcpServers?: Record<string, { command: string; args?: string[]; env?: Record<string, string> }>;
-  };
-
-  if (!raw.mcpServers || typeof raw.mcpServers !== "object") {
-    process.stderr.write(`narrowband audit: no "mcpServers" object found in ${absIn}.\n`);
+  const timeoutSec = f.values["--timeout"] !== undefined ? Number(f.values["--timeout"]) : 30;
+  if (!Number.isFinite(timeoutSec) || timeoutSec <= 0) {
+    process.stderr.write(`narrowband audit: invalid --timeout "${f.values["--timeout"]}".\n`);
     return 1;
   }
 
-  process.stderr.write("narrowband audit will START these servers (only run on a mcp.json you trust):\n");
-  for (const [n, s] of Object.entries(raw.mcpServers)) {
-    process.stderr.write(`  ${n}: ${s.command} ${(s.args ?? []).join(" ")}\n`);
+  let rootConfig;
+  let parsed;
+  try {
+    rootConfig = loadConfig(f.values["--config"]);
+    parsed = readJsonFile(resolve(filePath));
+  } catch (err) {
+    process.stderr.write(`narrowband audit: ${errMsg(err)}\n`);
+    return 1;
   }
 
-  let totalBefore = 0;
-  let totalAfter = 0;
-  const rows: string[] = [
-    "server           tools    before     after   saved",
-    "--------------------------------------------------",
-  ];
+  const entries: [string, McpServerEntry][] = [];
+  for (const map of findServerMaps(parsed.value)) {
+    for (const [name, srv] of Object.entries(map)) {
+      if (srv !== null && typeof srv === "object") entries.push([name, srv]);
+    }
+  }
+  if (entries.length === 0) {
+    process.stderr.write(`narrowband audit: no "mcpServers" or "servers" object found in ${resolve(filePath)}.\n`);
+    return 1;
+  }
 
-  for (const [name, srv] of Object.entries(raw.mcpServers)) {
+  const asJson = f.flags.has("--json");
+  process.stderr.write("narrowband audit will START these servers (only run on a config you trust):\n");
+  for (const [n, s] of entries) {
+    process.stderr.write(`  ${n}: ${s.command ?? "(no command)"} ${(s.args ?? []).join(" ")}\n`);
+  }
+
+  const rows: AuditRow[] = [];
+  for (const [name, srv] of entries) {
+    if (typeof srv.command !== "string" || !srv.command) {
+      rows.push({ name, status: "skipped", note: "remote/url server, not measurable over stdio" });
+      continue;
+    }
+    process.stderr.write(`  measuring ${name} ...\n`);
     try {
-      const m = await measureServer(name, srv.command, srv.args ?? [], srv.env);
-      totalBefore += m.before;
-      totalAfter += m.after;
-      const pct = m.before > 0 ? Math.round(((m.before - m.after) / m.before) * 100) : 0;
-      rows.push(
-        `${name.padEnd(16)} ${String(m.tools).padStart(5)} ${m.before
-          .toLocaleString("en-US")
-          .padStart(9)} ${m.after.toLocaleString("en-US").padStart(9)} ${String(pct + "%").padStart(7)}`
-      );
+      const m = await measureServer(name, srv.command, Array.isArray(srv.args) ? srv.args : [], {
+        env: srv.env,
+        timeoutMs: Math.round(timeoutSec * 1000),
+        config: resolveServerConfig(rootConfig, name),
+        clientVersion: VERSION,
+      });
+      rows.push({
+        name,
+        status: "ok",
+        tools: m.tools,
+        kept: m.kept,
+        before: m.before,
+        after: m.after,
+        heaviest: m.heaviest,
+      });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      rows.push(`${name.padEnd(16)}   err  (${msg})`);
+      rows.push({ name, status: "error", note: errMsg(err) });
     }
   }
 
-  const totalPct = totalBefore > 0 ? Math.round(((totalBefore - totalAfter) / totalBefore) * 100) : 0;
-  rows.push("--------------------------------------------------");
-  rows.push(
-    `${"total".padEnd(16)}       ${totalBefore
-      .toLocaleString("en-US")
-      .padStart(9)} ${totalAfter.toLocaleString("en-US").padStart(9)} ${String(totalPct + "%").padStart(7)}`
-  );
-  rows.push("");
-  rows.push(
-    `You are burning ~${totalBefore.toLocaleString("en-US")} approx. tokens/turn on tool definitions.`
+  const s = summarizeAudit(rows);
+
+  if (asJson) {
+    process.stdout.write(
+      JSON.stringify(
+        { servers: rows, totalBefore: s.totalBefore, totalAfter: s.totalAfter, savedPct: s.totalPct },
+        null,
+        2
+      ) + "\n"
+    );
+    return s.okCount > 0 ? 0 : 1;
+  }
+
+  const out: string[] = [formatAuditTable(rows), ""];
+  out.push(
+    `You are burning ~${s.totalBefore.toLocaleString("en-US")} approx. tokens/turn on tool definitions; ` +
+      `~${s.totalAfter.toLocaleString("en-US")} with narrowband.`
   );
 
-  process.stdout.write(rows.join("\n") + "\n");
-  return 0;
+  if (f.flags.has("--suggest")) {
+    out.push("", formatHeaviest(rows), "");
+    const draft = buildSuggestedConfig(rows);
+    if (Object.keys(draft.servers).length === 0) {
+      out.push("No single tool is heavy enough to suggest removing; the defaults already fit this setup.");
+    } else {
+      out.push(
+        "Draft narrowband.json. Review before using: denied tools disappear from the model's view.",
+        JSON.stringify(draft, null, 2)
+      );
+    }
+  }
+
+  if (f.flags.has("--share") && s.okCount > 0) {
+    out.push("", formatShare(s.totalBefore, s.totalAfter, s.okCount, SITE_URL));
+  }
+
+  out.push("", `Want this tuned for your stack? ${SITE_URL}/audit?utm_source=cli&utm_medium=audit-footer`);
+  process.stdout.write(out.join("\n") + "\n");
+  return s.okCount > 0 ? 0 : 1;
 }
 
-async function main(): Promise<void> {
-  const argv = process.argv.slice(2);
-  if (argv.length === 0 || argv.includes("-h") || argv.includes("--help")) {
-    printHelp();
-    process.exit(argv.length === 0 ? 1 : 0);
-  }
-
-  const sub = argv[0];
-  if (sub === "wrap") {
-    process.exit(runWrap(argv.slice(1)));
-  }
-
-  if (sub === "report") {
-    const rest = argv.slice(1);
-    const sinceIdx = rest.indexOf("--since");
-    const priceIdx = rest.indexOf("--price");
-    const logIdx = rest.indexOf("--log");
-    const asJson = rest.includes("--json");
-    const report = formatReport({
-      since: sinceIdx !== -1 ? rest[sinceIdx + 1] : undefined,
-      pricePerMillion: priceIdx !== -1 ? Number(rest[priceIdx + 1]) : undefined,
-      logPath: logIdx !== -1 ? rest[logIdx + 1] : undefined,
-      json: asJson,
-    });
-    process.stdout.write(report + "\n");
-    process.exit(0);
-  }
-
-  if (sub === "audit") {
-    if (argv.includes("--optimize")) {
-      const pro = await loadPro();
-      if (!pro?.runAudit) {
-        process.stderr.write("`audit --optimize` is a Pro feature: https://narrowband.us.ci\n");
-        process.exit(2);
-      }
-      process.exit(await pro.runAudit(argv.slice(1)));
-    }
-    process.exit(await runAudit(argv.slice(1)));
-  }
-
-  const pro = await loadPro();
-  if (pro?.runProxy && argv.includes("--pro")) {
-    process.exit(await pro.runProxy(argv.filter((a) => a !== "--pro")));
-  }
-
+async function runProxy(argv: string[]): Promise<number> {
   let parsed;
   try {
     parsed = parseProxyArgs(argv);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    process.stderr.write(`narrowband: ${msg}\n`);
-    process.exit(1);
+    process.stderr.write(`narrowband: ${errMsg(err)}\n`);
+    return 1;
   }
 
   const {
@@ -275,6 +341,7 @@ async function main(): Promise<void> {
     bound,
     logPath,
     profile,
+    quiet,
     dryRun,
     childCmd,
     childArgs,
@@ -285,9 +352,8 @@ async function main(): Promise<void> {
   try {
     rootConfig = loadConfig(configPath);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    process.stderr.write(`narrowband: ${msg}\n`);
-    process.exit(1);
+    process.stderr.write(`narrowband: ${errMsg(err)}\n`);
+    return 1;
   }
   const resolvedConfig = resolveServerConfig(rootConfig, serverName, {
     maxResponseTokens,
@@ -304,18 +370,56 @@ async function main(): Promise<void> {
     config: resolvedConfig,
     logPath,
     dryRun,
+    quiet: quiet ?? (process.env.NARROWBAND_QUIET === "1" || process.env.NARROWBAND_QUIET === "true"),
+    version: VERSION,
   });
 
   for (const sig of ["SIGINT", "SIGTERM"] as const) {
     process.once(sig, () => proxy.kill());
   }
 
-  const exitCode = await proxy.start();
-  process.exit(exitCode);
+  return proxy.start();
 }
 
-main().catch((err) => {
-  const msg = err instanceof Error ? err.message : String(err);
-  process.stderr.write(`narrowband: fatal error: ${msg}\n`);
-  process.exit(1);
-});
+async function main(): Promise<number> {
+  const argv = process.argv.slice(2);
+  if (argv.length === 0) {
+    printHelp();
+    return 1;
+  }
+  // Only treat help/version as ours when they come first, so `-- server --help` reaches the child.
+  if (argv[0] === "-h" || argv[0] === "--help" || argv[0] === "help") {
+    printHelp();
+    return 0;
+  }
+  if (argv[0] === "-v" || argv[0] === "--version") {
+    process.stdout.write(VERSION + "\n");
+    return 0;
+  }
+
+  switch (argv[0]) {
+    case "wrap":
+      return runWrap(argv.slice(1), "wrap");
+    case "unwrap":
+      return runWrap(argv.slice(1), "unwrap");
+    case "report":
+      return runReport(argv.slice(1));
+    case "audit":
+      return runAudit(argv.slice(1));
+    default:
+      return runProxy(argv);
+  }
+}
+
+/** Sets the exit code and exits once stdout has drained, so piped output is never cut off (notably on Windows). */
+function exitAfterFlush(code: number): void {
+  process.exitCode = code;
+  process.stdout.write("", () => process.exit(code));
+}
+
+main()
+  .then(exitAfterFlush)
+  .catch((err) => {
+    process.stderr.write(`narrowband: fatal error: ${errMsg(err)}\n`);
+    exitAfterFlush(1);
+  });

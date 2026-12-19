@@ -4,16 +4,24 @@ const CONSTRAINING_FORMATS = new Set(["date-time", "uri", "email"]);
 const BOILERPLATE_RE = /^(this tool allows you to|use this tool to|allows you to|used to)\s+/i;
 const CONSTRAINT_RE = /\b(must|never|only|requires|do not|don't|cannot|warning)\b/i;
 const HINT_KEYS = new Set(["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]);
+const PROP_DESC_MAX = 80;
+
+const globCache = new Map<string, RegExp>();
 
 /**
  * Matches a tool name against a simple glob pattern (* and ?).
  */
 export function matchGlob(pattern: string, value: string): boolean {
-  const escaped = pattern
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*/g, ".*")
-    .replace(/\?/g, ".");
-  return new RegExp(`^${escaped}$`).test(value);
+  let re = globCache.get(pattern);
+  if (!re) {
+    const escaped = pattern
+      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*+/g, ".*")
+      .replace(/\?/g, ".");
+    re = new RegExp(`^${escaped}$`);
+    globCache.set(pattern, re);
+  }
+  return re.test(value);
 }
 
 /**
@@ -106,7 +114,10 @@ function cleanPropertyDescription(raw: string, propName: string): string | undef
     return undefined;
   }
 
-  return truncateOnWord(cleaned, 80);
+  if (cleaned.length <= PROP_DESC_MAX) return cleaned;
+  // Same sentence-aware shortening as tool descriptions, so "must be base64" style
+  // constraints survive instead of being hard-cut.
+  return cleanToolDescription(cleaned, PROP_DESC_MAX);
 }
 
 function slimSchemaNode(node: unknown, propName?: string): unknown {
@@ -145,7 +156,12 @@ function slimSchemaNode(node: unknown, propName?: string): unknown {
     if (key === "properties" && value && typeof value === "object" && !Array.isArray(value)) {
       const slimProps: Record<string, unknown> = {};
       for (const [pKey, pVal] of Object.entries(value as Record<string, unknown>)) {
-        slimProps[pKey] = slimSchemaNode(pVal, pKey);
+        Object.defineProperty(slimProps, pKey, {
+          value: slimSchemaNode(pVal, pKey),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       }
       out.properties = slimProps;
       continue;
@@ -179,7 +195,9 @@ export function slimToolsList(
   result: Record<string, unknown>,
   config: ResolvedServerConfig
 ): SlimResult {
-  const tools = Array.isArray(result.tools) ? (result.tools as Record<string, unknown>[]) : [];
+  const tools = Array.isArray(result.tools)
+    ? (result.tools as Record<string, unknown>[]).filter((t) => t !== null && typeof t === "object")
+    : [];
   const totalTools = tools.length;
 
   const filtered = tools.filter((tool) => {

@@ -1,5 +1,6 @@
 import type { ResolvedServerConfig } from "./config.js";
-import { countTokens } from "./tokens.js";
+import { matchGlob } from "./slim.js";
+import { countTokens, countTokensCapped, estimateTokens } from "./tokens.js";
 
 export interface BoundResult {
   result: Record<string, unknown>;
@@ -7,6 +8,7 @@ export interface BoundResult {
 }
 
 const MAX_SCAN_CHARS = 1_000_000;
+const MIN_BUDGET = 20;
 
 function clampOversized(text: string): string {
   if (text.length <= MAX_SCAN_CHARS) return text;
@@ -14,47 +16,106 @@ function clampOversized(text: string): string {
   return `${text.slice(0, half)}\n… [narrowband: oversized payload cut ${(text.length - MAX_SCAN_CHARS).toLocaleString("en-US")} chars] …\n${text.slice(-half)}`;
 }
 
-function truncateStringToTokens(text: string, maxTokens: number): string {
-  if (maxTokens <= 0) return "";
-  if (countTokens(text) <= maxTokens) return text;
-  let lo = 0;
-  let hi = text.length;
+function setOwn(target: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
+/**
+ * Largest prefix length whose token count is <= maxTokens. Grows the probe window
+ * exponentially so only ~O(budget) characters are ever encoded, never the whole payload.
+ */
+function prefixLenForTokens(text: string, maxTokens: number): number {
+  if (maxTokens <= 0) return 0;
+  if (text.length <= maxTokens) return text.length;
+  let good = 0;
+  let hi = Math.min(text.length, maxTokens * 8);
+  for (;;) {
+    if (countTokens(text.slice(0, hi)) > maxTokens) break;
+    if (hi === text.length) return text.length;
+    good = hi;
+    hi = Math.min(text.length, hi * 2);
+  }
+  let lo = good;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (countTokens(text.slice(0, mid)) <= maxTokens) {
-      lo = mid;
-    } else {
-      hi = mid - 1;
-    }
+    if (countTokens(text.slice(0, mid)) <= maxTokens) lo = mid;
+    else hi = mid - 1;
   }
+  // Never end on half of a surrogate pair.
+  if (lo > 0) {
+    const code = text.charCodeAt(lo - 1);
+    if (code >= 0xd800 && code <= 0xdbff) lo--;
+  }
+  return lo;
+}
+
+/** Same as prefixLenForTokens, measured from the end of the text. */
+function suffixLenForTokens(text: string, maxTokens: number): number {
+  if (maxTokens <= 0) return 0;
+  if (text.length <= maxTokens) return text.length;
+  const tail = (n: number) => text.slice(text.length - n);
+  let good = 0;
+  let hi = Math.min(text.length, maxTokens * 8);
+  for (;;) {
+    if (countTokens(tail(hi)) > maxTokens) break;
+    if (hi === text.length) return text.length;
+    good = hi;
+    hi = Math.min(text.length, hi * 2);
+  }
+  let lo = good;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (countTokens(tail(mid)) <= maxTokens) lo = mid;
+    else hi = mid - 1;
+  }
+  if (lo > 0) {
+    const code = text.charCodeAt(text.length - lo);
+    if (code >= 0xdc00 && code <= 0xdfff) lo--;
+  }
+  return lo;
+}
+
+function truncateStringToTokens(text: string, maxTokens: number): string {
+  if (maxTokens <= 0) return "";
+  if (countTokensCapped(text, maxTokens) <= maxTokens) return text;
+  const lo = prefixLenForTokens(text, maxTokens);
   const kept = text.slice(0, lo);
   const dropped = text.length - lo;
   return `${kept}…[+${dropped} chars]`;
 }
 
 /**
- * Binary-searches the maximum number of leading array items that fit within budget.
+ * Keeps the largest number of leading array items that fit within budget,
+ * followed by a `_narrowband` note. Probes exponentially, then binary-searches.
  */
 function boundArrayValue(arr: unknown[], budget: number): unknown[] {
   if (arr.length === 0) return arr;
-  let lo = 0;
-  let hi = arr.length;
-  while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2);
-    const note = {
-      _narrowband: `kept ${mid} of ${arr.length} items; ask for a narrower query or a specific page`,
-    };
-    if (countTokens(JSON.stringify([...arr.slice(0, mid), note])) <= budget) {
-      lo = mid;
+  if (countTokensCapped(JSON.stringify(arr), budget) <= budget) return arr;
+
+  const note = (n: number) => ({
+    _narrowband: `kept ${n} of ${arr.length} items; ask for a narrower query or a specific page`,
+  });
+  const fits = (n: number) =>
+    countTokensCapped(JSON.stringify([...arr.slice(0, n), note(n)]), budget) <= budget;
+
+  let good = 0;
+  let bad = arr.length; // the full array is already known not to fit
+  let probe = 1;
+  while (probe < bad) {
+    if (fits(probe)) {
+      good = probe;
+      probe *= 2;
     } else {
-      hi = mid - 1;
+      bad = probe;
+      break;
     }
   }
-  if (lo === arr.length) return arr;
-  const finalNote = {
-    _narrowband: `kept ${lo} of ${arr.length} items; ask for a narrower query or a specific page`,
-  };
-  return [...arr.slice(0, lo), finalNote];
+  while (bad - good > 1) {
+    const mid = Math.floor((good + bad) / 2);
+    if (fits(mid)) good = mid;
+    else bad = mid;
+  }
+  return [...arr.slice(0, good), note(good)];
 }
 
 function boundJsonArray(arr: unknown[], budget: number): string {
@@ -62,28 +123,28 @@ function boundJsonArray(arr: unknown[], budget: number): string {
 }
 
 function boundObjectValue(obj: Record<string, unknown>, budget: number): Record<string, unknown> {
-  if (countTokens(JSON.stringify(obj)) <= budget) {
+  if (countTokensCapped(JSON.stringify(obj), budget) <= budget) {
     return obj;
   }
 
   const out: Record<string, unknown> = {};
-  const entries = Object.entries(obj);
-  for (const [key, val] of entries) {
-    const candidate = { ...out, [key]: val };
-    if (countTokens(JSON.stringify(candidate)) <= budget) {
-      out[key] = val;
+  for (const [key, val] of Object.entries(obj)) {
+    const candidate: Record<string, unknown> = { ...out };
+    setOwn(candidate, key, val);
+    if (countTokensCapped(JSON.stringify(candidate), budget) <= budget) {
+      setOwn(out, key, val);
       continue;
     }
 
     const used = countTokens(JSON.stringify(out));
-    const remaining = Math.max(20, budget - used - 10);
+    const remaining = Math.max(MIN_BUDGET, budget - used - 10);
 
     if (Array.isArray(val)) {
-      out[key] = boundArrayValue(val, remaining);
+      setOwn(out, key, boundArrayValue(val, remaining));
     } else if (val !== null && typeof val === "object") {
-      out[key] = boundObjectValue(val as Record<string, unknown>, remaining);
+      setOwn(out, key, boundObjectValue(val as Record<string, unknown>, remaining));
     } else if (typeof val === "string") {
-      out[key] = truncateStringToTokens(val, remaining);
+      setOwn(out, key, truncateStringToTokens(val, remaining));
     } else {
       out._narrowband = `truncated remaining keys to fit ${budget} approx. tokens`;
       break;
@@ -97,27 +158,16 @@ function boundJsonObject(obj: Record<string, unknown>, budget: number): string {
 }
 
 function boundPlainText(text: string, budget: number): string {
-  const totalTokens = countTokens(text);
   const headBudget = Math.max(1, Math.floor(budget * 0.8));
   const tailBudget = Math.max(1, budget - headBudget);
 
-  let lo = 0;
-  let hi = text.length;
-  while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2);
-    if (countTokens(text.slice(0, mid)) <= headBudget) lo = mid;
-    else hi = mid - 1;
-  }
-  const head = text.slice(0, lo);
+  const headLen = prefixLenForTokens(text, headBudget);
+  const head = text.slice(0, headLen);
+  const rest = text.slice(headLen);
+  const tailLen = suffixLenForTokens(rest, tailBudget);
+  const tail = rest.slice(rest.length - tailLen);
 
-  lo = 0;
-  hi = text.length - head.length;
-  while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2);
-    if (countTokens(text.slice(text.length - mid)) <= tailBudget) lo = mid;
-    else hi = mid - 1;
-  }
-  const tail = text.slice(text.length - lo);
+  const totalTokens = estimateTokens(text);
   const cutTokens = Math.max(0, totalTokens - countTokens(head) - countTokens(tail));
 
   return `${head}\n… [narrowband: cut ${cutTokens.toLocaleString("en-US")} tokens from the middle] …\n${tail}`;
@@ -141,17 +191,37 @@ function boundTextContent(text: string, budget: number): string {
   return boundPlainText(text, budget);
 }
 
+function isTextItem(item: unknown): item is Record<string, unknown> & { text: string } {
+  return (
+    item !== null &&
+    typeof item === "object" &&
+    (item as Record<string, unknown>).type === "text" &&
+    typeof (item as Record<string, unknown>).text === "string"
+  );
+}
+
+/**
+ * True when a tool's output must never be cut (e.g. file reads the model may edit).
+ */
+export function isBoundExcluded(
+  toolName: string,
+  config: Pick<ResolvedServerConfig, "boundExclude">
+): boolean {
+  return config.boundExclude.some((pat) => matchGlob(pat, toolName));
+}
+
 /**
  * Bounds a tools/call result object at the configured token budget.
- * Bounds both `content` text items and `structuredContent` if present.
- * Never truncates errors or non-text content items.
+ * `content` text items share the budget; `structuredContent` is bounded against
+ * the full budget on its own (clients normally read one or the other).
+ * Never truncates errors, excluded tools, or non-text content items.
  */
 export function boundToolResult(
   result: Record<string, unknown>,
   toolName: string,
   config: ResolvedServerConfig
 ): BoundResult {
-  if (!config.bound || result.isError === true) {
+  if (!config.bound || result.isError === true || isBoundExcluded(toolName, config)) {
     return { result, truncated: false };
   }
 
@@ -161,64 +231,62 @@ export function boundToolResult(
   }
 
   let truncated = false;
-  let remainingBudget = budget;
-  let nextResult: Record<string, unknown> = { ...result };
+  const next: Record<string, unknown> = { ...result };
 
   if (Array.isArray(result.content)) {
     let clamped = false;
-    const safe = (result.content as Record<string, unknown>[]).map((it) => {
-      if (it.type === "text" && typeof it.text === "string" && it.text.length > MAX_SCAN_CHARS) {
+    let content = (result.content as unknown[]).map((it) => {
+      if (isTextItem(it) && it.text.length > MAX_SCAN_CHARS) {
         clamped = true;
         return { ...it, text: clampOversized(it.text) };
       }
       return it;
     });
-    if (clamped) {
-      nextResult = { ...nextResult, content: safe };
-      truncated = true;
-    }
+    if (clamped) truncated = true;
 
-    const content = nextResult.content as Record<string, unknown>[];
-    let totalTextTokens = 0;
+    // Early-exit total: stops encoding as soon as the budget is exceeded.
+    let total = 0;
+    let over = false;
     for (const item of content) {
-      if (item.type === "text" && typeof item.text === "string") {
-        totalTextTokens += countTokens(item.text);
+      if (!isTextItem(item)) continue;
+      total += countTokensCapped(item.text, budget);
+      if (total > budget) {
+        over = true;
+        break;
       }
     }
 
-    if (totalTextTokens > remainingBudget) {
-      nextResult.content = content.map((item) => {
-        if (item.type !== "text" || typeof item.text !== "string") {
+    if (over) {
+      let remaining = budget;
+      content = content.map((item) => {
+        if (!isTextItem(item)) return item;
+        const tokens = countTokensCapped(item.text, Math.max(remaining, 0));
+        if (tokens <= remaining) {
+          remaining -= tokens;
           return item;
         }
-        const itemTokens = countTokens(item.text);
-        if (itemTokens <= remainingBudget) {
-          remainingBudget -= itemTokens;
-          return item;
-        }
-        const boundedText = boundTextContent(item.text, Math.max(20, remainingBudget));
-        remainingBudget = 0;
+        const bounded = boundTextContent(item.text, Math.max(MIN_BUDGET, remaining));
+        remaining = 0;
         truncated = true;
-        return { ...item, text: boundedText };
+        return { ...item, text: bounded };
       });
-    } else {
-      remainingBudget = Math.max(0, remainingBudget - totalTextTokens);
     }
+
+    if (clamped || over) next.content = content;
   }
 
-  if (nextResult.structuredContent !== null && typeof nextResult.structuredContent === "object") {
-    const scTokens = countTokens(JSON.stringify(nextResult.structuredContent));
-    if (scTokens > remainingBudget) {
-      const scBudget = Math.max(20, remainingBudget);
-      nextResult.structuredContent = Array.isArray(nextResult.structuredContent)
-        ? boundArrayValue(nextResult.structuredContent, scBudget)
-        : boundObjectValue(nextResult.structuredContent as Record<string, unknown>, scBudget);
+  const sc = next.structuredContent;
+  if (sc !== null && typeof sc === "object") {
+    if (countTokensCapped(JSON.stringify(sc), budget) > budget) {
+      next.structuredContent = Array.isArray(sc)
+        ? boundArrayValue(sc, budget)
+        : boundObjectValue(sc as Record<string, unknown>, budget);
       truncated = true;
     }
   }
 
   return {
-    result: truncated ? nextResult : result,
+    result: truncated ? next : result,
     truncated,
   };
 }

@@ -5,13 +5,14 @@ import type { ChildProcess } from "node:child_process";
 import type { ResolvedServerConfig } from "./config.js";
 import { isToolAllowed, slimToolsList } from "./slim.js";
 import { boundToolResult } from "./bound.js";
-import { countJsonTokens } from "./tokens.js";
+import { estimateJsonTokens } from "./tokens.js";
 import { appendSavingsLog } from "./log.js";
 
 export { NarrowbandConfigSchema, resolveServerConfig } from "./config.js";
 export { countJsonTokens, countTokens } from "./tokens.js";
 export { slimToolsList, isToolAllowed } from "./slim.js";
 export { boundToolResult } from "./bound.js";
+export { measureServer } from "./audit.js";
 
 const MAX_PENDING = 1000;
 
@@ -29,12 +30,26 @@ interface JsonRpcMessage {
   error?: unknown;
 }
 
+export interface ProxyOptions {
+  serverName: string;
+  command: string;
+  args: string[];
+  config: ResolvedServerConfig;
+  logPath?: string;
+  dryRun?: boolean;
+  /** Suppress the one-line startup summary on stderr. */
+  quiet?: boolean;
+  /** Shown in the startup summary. */
+  version?: string;
+}
+
 /**
  * Spawns the child MCP server and pipes JSON-RPC messages both ways over stdio.
  */
 export class NarrowbandProxy {
   private child: ChildProcess | null = null;
   private pending = new Map<string | number, PendingRequest>();
+  private bannerShown = false;
 
   constructor(private readonly options: ProxyOptions) {}
 
@@ -53,6 +68,8 @@ export class NarrowbandProxy {
       });
 
       const childRl = createInterface({ input: child.stdout!, crlfDelay: Infinity });
+      let childRlClosed = false;
+      childRl.once("close", () => { childRlClosed = true; });
       childRl.on("line", (line) => {
         if (!line.trim()) return;
         this.handleChildLine(line);
@@ -76,7 +93,14 @@ export class NarrowbandProxy {
       });
 
       child.on("exit", (code) => {
-        resolve(code ?? 0);
+        // Let any buffered stdout lines drain before reporting the exit code.
+        const done = () => resolve(code ?? 0);
+        if (childRlClosed) {
+          done();
+          return;
+        }
+        childRl.once("close", done);
+        setTimeout(done, 1000).unref();
       });
     });
   }
@@ -87,6 +111,20 @@ export class NarrowbandProxy {
       if (oldest !== undefined) this.pending.delete(oldest);
     }
     this.pending.set(id, req);
+  }
+
+  private printBanner(totalTools: number, keptTools: number, before: number, after: number, partial: boolean): void {
+    if (this.options.quiet || this.bannerShown) return;
+    this.bannerShown = true;
+    const pct = before > 0 ? Math.round(((before - after) / before) * 100) : 0;
+    const ver = this.options.version ? ` ${this.options.version}` : "";
+    const mode = this.options.dryRun ? " (dry-run: not applied)" : "";
+    const more = partial ? " (first page)" : "";
+    process.stderr.write(
+      `narrowband${ver} [${this.options.serverName}]: ${keptTools}/${totalTools} tools${more}, definitions ${before.toLocaleString(
+        "en-US"
+      )} -> ${after.toLocaleString("en-US")} approx. tokens (-${pct}%)${mode}\n`
+    );
   }
 
   private handleClientLine(line: string): void {
@@ -170,13 +208,13 @@ export class NarrowbandProxy {
 
     if (req.method === "tools/list") {
       try {
-        const before = countJsonTokens(msg);
+        const before = estimateJsonTokens(msg);
         const { result, totalTools, keptTools } = slimToolsList(
           msg.result,
           this.options.config
         );
         const transformed = { ...msg, result };
-        const after = countJsonTokens(transformed);
+        const after = estimateJsonTokens(transformed);
 
         appendSavingsLog(
           {
@@ -188,9 +226,11 @@ export class NarrowbandProxy {
             after,
             items: totalTools,
             kept: keptTools,
+            ...(this.options.dryRun ? { dryRun: true } : {}),
           },
           this.options.logPath
         );
+        this.printBanner(totalTools, keptTools, before, after, typeof msg.result.nextCursor === "string");
 
         process.stdout.write(
           (this.options.dryRun ? line : JSON.stringify(transformed)) + "\n"
@@ -206,14 +246,14 @@ export class NarrowbandProxy {
 
     if (req.method === "tools/call" && req.toolName) {
       try {
-        const before = countJsonTokens(msg);
+        const before = estimateJsonTokens(msg);
         const { result, truncated } = boundToolResult(
           msg.result,
           req.toolName,
           this.options.config
         );
         const transformed = { ...msg, result };
-        const after = countJsonTokens(transformed);
+        const after = truncated ? estimateJsonTokens(transformed) : before;
 
         appendSavingsLog(
           {
@@ -224,12 +264,13 @@ export class NarrowbandProxy {
             before,
             after,
             truncated,
+            ...(this.options.dryRun ? { dryRun: true } : {}),
           },
           this.options.logPath
         );
 
         process.stdout.write(
-          (this.options.dryRun ? line : JSON.stringify(transformed)) + "\n"
+          (this.options.dryRun || !truncated ? line : JSON.stringify(transformed)) + "\n"
         );
         return;
       } catch (err) {
@@ -266,13 +307,4 @@ export class NarrowbandProxy {
     }, 5000);
     timer.unref();
   }
-}
-
-interface ProxyOptions {
-  serverName: string;
-  command: string;
-  args: string[];
-  config: ResolvedServerConfig;
-  logPath?: string;
-  dryRun?: boolean;
 }

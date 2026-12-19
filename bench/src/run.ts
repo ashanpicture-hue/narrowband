@@ -1,10 +1,9 @@
-import { spawnChild } from "@narrowband/proxy";
-import { writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { createInterface } from "node:readline";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, join, resolve } from "node:path";
 import {
   NarrowbandConfigSchema,
   countJsonTokens,
+  measureServer,
   resolveServerConfig,
   slimToolsList,
 } from "@narrowband/proxy";
@@ -17,101 +16,76 @@ interface ServerTarget {
 
 interface BenchRow {
   server: string;
+  source: string;
   tools: number;
   before: number;
   after: number;
   savedPct: number;
 }
 
+const root = resolve(import.meta.dirname, "..");
+const binDir = join(root, "node_modules", ".bin");
+
+// Servers are installed as devDependencies (not fetched with `npx -y`), so the run
+// never spends its timeout on downloads. Their .bin shims are put on PATH.
 const TARGETS: ServerTarget[] = [
-  {
-    name: "filesystem",
-    command: "npx",
-    args: ["-y", "@modelcontextprotocol/server-filesystem", resolve(import.meta.dirname, "../..")],
-  },
+  { name: "filesystem", command: "mcp-server-filesystem", args: [resolve(root, "..")] },
+  { name: "memory", command: "mcp-server-memory", args: [] },
+  { name: "sequential-thinking", command: "mcp-server-sequential-thinking", args: [] },
+  { name: "everything", command: "mcp-server-everything", args: ["stdio"] },
 ];
 
-function captureToolsList(target: ServerTarget, timeoutMs = 25000): Promise<Record<string, unknown>> {
-  return new Promise((resolvePromise, rejectPromise) => {
-    const child = spawnChild(target.command, target.args, {
-      stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env },
-      windowsHide: true,
-    });
+const FIXTURE = resolve(root, "../packages/proxy/test/fixtures/github.tools.json");
+const TIMEOUT_MS = 60_000;
 
-    child.stdin!.on("error", () => { /* EPIPE: child already exited */ });
-
-    const timer = setTimeout(() => {
-      child.kill();
-      rejectPromise(new Error(`Timeout after ${timeoutMs}ms waiting for ${target.name}`));
-    }, timeoutMs);
-
-    const rl = createInterface({ input: child.stdout!, crlfDelay: Infinity });
-    rl.on("line", (line) => {
-      if (!line.trim()) return;
-      try {
-        const msg = JSON.parse(line) as { id?: number; result?: Record<string, unknown> };
-        if (msg.id === 1) {
-          child.stdin!.write(
-            JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n"
-          );
-          child.stdin!.write(
-            JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }) + "\n"
-          );
-        } else if (msg.id === 2 && msg.result) {
-          clearTimeout(timer);
-          child.kill();
-          resolvePromise(msg.result);
-        }
-      } catch {
-        // Ignore non-JSON lines
-      }
-    });
-
-    child.on("error", (err) => {
-      clearTimeout(timer);
-      rejectPromise(err);
-    });
-
-    child.stdin!.write(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "initialize",
-        params: {
-          protocolVersion: "2024-11-05",
-          capabilities: {},
-          clientInfo: { name: "narrowband-bench", version: "0.1.0" },
-        },
-      }) + "\n"
-    );
-  });
+function withBinOnPath(): void {
+  const key = Object.keys(process.env).find((k) => k.toLowerCase() === "path") ?? "PATH";
+  process.env[key] = `${binDir}${delimiter}${process.env[key] ?? ""}`;
 }
 
+const fmt = (n: number): string => n.toLocaleString("en-US");
+
 async function main(): Promise<void> {
+  withBinOnPath();
   const rootConfig = NarrowbandConfigSchema.parse({});
   const rows: BenchRow[] = [];
   const skipped: string[] = [];
 
   for (const target of TARGETS) {
     try {
-      const result = await captureToolsList(target);
       const cfg = resolveServerConfig(rootConfig, target.name);
-      const before = countJsonTokens(result);
-      const slimmed = slimToolsList(result, cfg);
-      const after = countJsonTokens(slimmed.result);
-      const savedPct = before > 0 ? Math.round(((before - after) / before) * 100) : 0;
+      const m = await measureServer(target.name, target.command, target.args, {
+        timeoutMs: TIMEOUT_MS,
+        config: cfg,
+        clientVersion: "bench",
+      });
       rows.push({
         server: target.name,
-        tools: slimmed.totalTools,
-        before,
-        after,
-        savedPct,
+        source: "live server",
+        tools: m.tools,
+        before: m.before,
+        after: m.after,
+        savedPct: m.before > 0 ? Math.round(((m.before - m.after) / m.before) * 100) : 0,
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      skipped.push(`${target.name}: ${msg}`);
+      skipped.push(`${target.name}: ${err instanceof Error ? err.message : String(err)}`);
     }
+  }
+
+  if (existsSync(FIXTURE)) {
+    const raw = JSON.parse(readFileSync(FIXTURE, "utf8")) as Record<string, unknown>;
+    const cfg = resolveServerConfig(rootConfig, "github");
+    const before = countJsonTokens(raw);
+    const slimmed = slimToolsList(raw, cfg);
+    const after = countJsonTokens(slimmed.result);
+    rows.push({
+      server: "github (fixture)",
+      source: "captured tools/list",
+      tools: slimmed.totalTools,
+      before,
+      after,
+      savedPct: before > 0 ? Math.round(((before - after) / before) * 100) : 0,
+    });
   }
 
   const totalTools = rows.reduce((s, r) => s + r.tools, 0);
@@ -119,48 +93,43 @@ async function main(): Promise<void> {
   const totalAfter = rows.reduce((s, r) => s + r.after, 0);
   const totalSaved = totalBefore > 0 ? Math.round(((totalBefore - totalAfter) / totalBefore) * 100) : 0;
 
+  const w = Math.max(12, ...rows.map((r) => r.server.length + 1));
   const lines = [
-    "server       tools    before     after   saved",
+    `${"server".padEnd(w)}tools    before     after   saved`,
     ...rows.map(
       (r) =>
-        `${r.server.padEnd(12)} ${String(r.tools).padStart(5)} ${r.before
-          .toLocaleString("en-US")
-          .padStart(9)} ${r.after.toLocaleString("en-US").padStart(9)} ${String(r.savedPct + "%").padStart(7)}`
+        `${r.server.padEnd(w)}${String(r.tools).padStart(5)} ${fmt(r.before).padStart(9)} ${fmt(r.after).padStart(9)} ${String(
+          r.savedPct + "%"
+        ).padStart(7)}`
     ),
-    `${"total".padEnd(12)} ${String(totalTools).padStart(5)} ${totalBefore
-      .toLocaleString("en-US")
-      .padStart(9)} ${totalAfter.toLocaleString("en-US").padStart(9)} ${String(totalSaved + "%").padStart(7)}`,
+    `${"total".padEnd(w)}${String(totalTools).padStart(5)} ${fmt(totalBefore).padStart(9)} ${fmt(totalAfter).padStart(9)} ${String(
+      totalSaved + "%"
+    ).padStart(7)}`,
   ];
+  process.stdout.write(lines.join("\n") + "\n");
 
-  const table = lines.join("\n");
-  process.stdout.write(table + "\n");
-
-  const mdLines = [
+  const md = [
     "# Narrowband Benchmark Results",
     "",
-    "Measured with `cl100k_base` (approx. tokens).",
+    "Measured with `cl100k_base` (approx. tokens) on the default configuration.",
     "",
-    "| server | tools | before | after | saved |",
-    "|---|---:|---:|---:|---:|",
+    "| server | source | tools | before | after | saved |",
+    "|---|---|---:|---:|---:|---:|",
     ...rows.map(
-      (r) =>
-        `| ${r.server} | ${r.tools} | ${r.before.toLocaleString("en-US")} | ${r.after.toLocaleString("en-US")} | ${r.savedPct}% |`
+      (r) => `| ${r.server} | ${r.source} | ${r.tools} | ${fmt(r.before)} | ${fmt(r.after)} | ${r.savedPct}% |`
     ),
-    `| **total** | **${totalTools}** | **${totalBefore.toLocaleString("en-US")}** | **${totalAfter.toLocaleString("en-US")}** | **${totalSaved}%** |`,
+    `| **total** | | **${totalTools}** | **${fmt(totalBefore)}** | **${fmt(totalAfter)}** | **${totalSaved}%** |`,
     "",
   ];
-
   if (skipped.length > 0) {
-    mdLines.push("## Skipped servers", "", ...skipped.map((s) => `- ${s}`), "");
+    md.push("## Skipped servers", "", ...skipped.map((s) => `- ${s}`), "");
   }
-
-  const outPath = resolve(import.meta.dirname, "../results.md");
-  writeFileSync(outPath, mdLines.join("\n"), "utf8");
+  const outPath = resolve(root, "results.md");
+  writeFileSync(outPath, md.join("\n"), "utf8");
   process.stderr.write(`Wrote ${outPath}\n`);
 }
 
 main().catch((err) => {
-  const msg = err instanceof Error ? err.message : String(err);
-  process.stderr.write(`bench failed: ${msg}\n`);
+  process.stderr.write(`bench failed: ${err instanceof Error ? err.message : String(err)}\n`);
   process.exit(1);
 });

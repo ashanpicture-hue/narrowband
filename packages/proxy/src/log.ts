@@ -12,6 +12,8 @@ export interface SavingsLogEntry {
   items?: number;
   kept?: number;
   truncated?: boolean;
+  /** True when the proxy ran with --dry-run: the savings were measured but not applied. */
+  dryRun?: boolean;
 }
 
 export function getDefaultLogPath(): string {
@@ -47,8 +49,14 @@ export function parseSinceMs(since?: string): number | null {
   return Date.now() - n * mult;
 }
 
+const fmt = (n: number): string => n.toLocaleString("en-US");
+
 /**
  * Formats a human-readable savings report from savings.jsonl.
+ *
+ * Totals sum every logged event (what actually flowed through the proxy). The
+ * "per turn" figure uses only the most recent tools/list per server, so restarting
+ * a client 40 times does not multiply the tool-definition saving by 40.
  */
 export function formatReport(options: {
   logPath?: string;
@@ -56,10 +64,15 @@ export function formatReport(options: {
   pricePerMillion?: number;
   turnsPerDay?: number;
   json?: boolean;
+  includeDryRun?: boolean;
 }): string {
   const logPath = options.logPath ?? getDefaultLogPath();
   if (!existsSync(logPath)) {
     return `No savings log found at ${logPath}. Run narrowband with an MCP server first.`;
+  }
+
+  if (options.since && parseSinceMs(options.since) === null) {
+    return `Invalid --since "${options.since}": use a number plus d, h, m or s (for example 7d or 12h).`;
   }
 
   const cutoffMs = parseSinceMs(options.since);
@@ -68,9 +81,10 @@ export function formatReport(options: {
   const lines = readFileSync(logPath, "utf8").split(/\r?\n/).filter(Boolean);
 
   const byServer = new Map<string, { before: number; after: number; calls: number }>();
+  const latestList = new Map<string, { before: number; after: number }>();
   let totalBefore = 0;
   let totalAfter = 0;
-  let perTurnTaxSaved = 0;
+  let dryRunSkipped = 0;
 
   for (const line of lines) {
     try {
@@ -78,10 +92,14 @@ export function formatReport(options: {
       if (cutoffMs !== null && Date.parse(entry.ts) < cutoffMs) {
         continue;
       }
+      if (entry.dryRun && !options.includeDryRun) {
+        dryRunSkipped++;
+        continue;
+      }
       totalBefore += entry.before;
       totalAfter += entry.after;
       if (entry.method === "tools/list") {
-        perTurnTaxSaved += Math.max(0, entry.before - entry.after);
+        latestList.set(entry.server, { before: entry.before, after: entry.after });
       }
       const cur = byServer.get(entry.server) ?? { before: 0, after: 0, calls: 0 };
       cur.before += entry.before;
@@ -94,21 +112,19 @@ export function formatReport(options: {
   }
 
   if (byServer.size === 0) {
-    return "No matching entries in savings log.";
+    return dryRunSkipped > 0
+      ? `No applied entries in savings log (${dryRunSkipped} dry-run entries skipped; use --include-dry-run to count them).`
+      : "No matching entries in savings log.";
   }
 
-  const rows: string[] = [
-    "server           calls    before     after   saved",
-    "--------------------------------------------------",
-  ];
-  for (const [server, stats] of byServer.entries()) {
-    const pct = stats.before > 0 ? Math.round(((stats.before - stats.after) / stats.before) * 100) : 0;
-    rows.push(
-      `${server.padEnd(16)} ${String(stats.calls).padStart(5)} ${stats.before
-        .toLocaleString("en-US")
-        .padStart(9)} ${stats.after.toLocaleString("en-US").padStart(9)} ${String(pct + "%").padStart(7)}`
-    );
+  let perTurnBefore = 0;
+  let perTurnAfter = 0;
+  for (const v of latestList.values()) {
+    perTurnBefore += v.before;
+    perTurnAfter += v.after;
   }
+  const perTurnTaxSaved = Math.max(0, perTurnBefore - perTurnAfter);
+
   const totalPct = totalBefore > 0 ? Math.round(((totalBefore - totalAfter) / totalBefore) * 100) : 0;
   const savedTokens = Math.max(0, totalBefore - totalAfter);
   const savedUsd = (savedTokens / 1_000_000) * price;
@@ -120,8 +136,11 @@ export function formatReport(options: {
         totalAfter,
         savedTokens,
         savedPct: totalPct,
+        perTurnBefore,
+        perTurnAfter,
         perTurnTaxSaved,
         estimatedUsd: Number(savedUsd.toFixed(4)),
+        dryRunSkipped,
         servers: Object.fromEntries(byServer),
       },
       null,
@@ -129,27 +148,40 @@ export function formatReport(options: {
     );
   }
 
+  const rows: string[] = [
+    "server           calls    before     after   saved",
+    "--------------------------------------------------",
+  ];
+  for (const [server, stats] of byServer.entries()) {
+    const pct = stats.before > 0 ? Math.round(((stats.before - stats.after) / stats.before) * 100) : 0;
+    rows.push(
+      `${server.padEnd(16)} ${String(stats.calls).padStart(5)} ${fmt(stats.before).padStart(9)} ${fmt(
+        stats.after
+      ).padStart(9)} ${String(pct + "%").padStart(7)}`
+    );
+  }
   rows.push("--------------------------------------------------");
   rows.push(
-    `${"total".padEnd(16)} ${"".padStart(5)} ${totalBefore
-      .toLocaleString("en-US")
-      .padStart(9)} ${totalAfter.toLocaleString("en-US").padStart(9)} ${String(totalPct + "%").padStart(7)}`
+    `${"total".padEnd(16)} ${"".padStart(5)} ${fmt(totalBefore).padStart(9)} ${fmt(totalAfter).padStart(
+      9
+    )} ${String(totalPct + "%").padStart(7)}`
   );
   rows.push("");
   rows.push(
-    `Estimated savings: ${savedTokens.toLocaleString("en-US")} approx. tokens (~$${savedUsd.toFixed(4)} at $${price.toFixed(2)}/1M tokens)`
+    `Estimated savings: ${fmt(savedTokens)} approx. tokens (~$${savedUsd.toFixed(4)} at $${price.toFixed(2)}/1M tokens)`
   );
   if (perTurnTaxSaved > 0) {
     const monthlyTokens = perTurnTaxSaved * turnsPerDay * 30;
     const monthlyUsd = (monthlyTokens / 1_000_000) * price;
     rows.push(
-      `Per-turn tax saved (tools/list): ${perTurnTaxSaved.toLocaleString("en-US")} approx. tokens/turn (~${monthlyTokens.toLocaleString("en-US")} tokens / ~$${monthlyUsd.toFixed(2)}/mo at ${turnsPerDay} turns/day)`
+      `Tool definitions (latest session): ${fmt(perTurnBefore)} -> ${fmt(perTurnAfter)} approx. tokens per turn (saves ${fmt(perTurnTaxSaved)})`
+    );
+    rows.push(
+      `If your client resends them every turn: ~${fmt(monthlyTokens)} tokens / ~$${monthlyUsd.toFixed(2)} per month at ${turnsPerDay} turns/day`
     );
   }
-  if (savedTokens > 0) {
-    rows.push(
-      `Narrowband saved ~${savedTokens.toLocaleString("en-US")} approx. tokens (~$${savedUsd.toFixed(2)}). Pro unlocks progressive disclosure, result pagination, and tool-definition pinning.`
-    );
+  if (dryRunSkipped > 0) {
+    rows.push(`(${dryRunSkipped} dry-run entries excluded; use --include-dry-run to count them)`);
   }
 
   return rows.join("\n");
