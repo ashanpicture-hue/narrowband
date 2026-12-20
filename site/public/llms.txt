@@ -15,4 +15,5 @@
 - Package: `@narrowband/proxy` (MIT)
 - CLI: `npx @narrowband/proxy -- <your-mcp-server-command>`
 - Supported Clients: Claude Code, Cursor, Claude Desktop, Windsurf, n8n
+- Explainer Video: https://narrowband.us.ci/narrowband-explainer.mp4 (28s overview of MCP token overhead reduction)
 - Contact: hello@narrowband.us.ci
