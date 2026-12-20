@@ -58,6 +58,7 @@ const faq = [
   <link rel="canonical" href="https://narrowband.us.ci/" />
   <meta name="robots" content="index, follow" />
   <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Narrowband" />
   <meta property="og:url" content="https://narrowband.us.ci/" />
   <meta property="og:title" content="Narrowband: cut MCP token overhead for B2B AI teams" />
   <meta property="og:description" content="Drop-in MCP proxy that slims tool definitions and bounds oversized responses with no code changes." />
@@ -69,6 +70,12 @@ const faq = [
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [
+      {
+        "@type": "WebSite",
+        "name": "Narrowband",
+        "alternateName": ["Narrowband MCP", "narrowband.us.ci"],
+        "url": "https://narrowband.us.ci/"
+      },
       {
         "@type": "Organization",
         "name": "Narrowband",
