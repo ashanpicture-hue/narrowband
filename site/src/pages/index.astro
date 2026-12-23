@@ -21,7 +21,7 @@ const headings = {
   install: words("Change one line per server"),
   bench: words("Measured on real MCP servers"),
   pricing: words("Free tool, paid help"),
-  faq: words("Questions"),
+  faq: words("MCP proxy questions"),
 };
 const chapters = [
   ["Every server unloads its tools into your context.", "Each connected server sends the definitions of all its tools up front."],
@@ -35,6 +35,7 @@ const plans = [
   { id: "setup", name: "Audit + setup", price: "$299", unit: "once", note: "Up to 10 developers", items: ["Everything in the audit","Response budgets tuned on your real tool calls","One follow-up check after two weeks"], cta: "Book setup", href: "/audit/?plan=setup" },
 ];
 const faq = [
+  ["What is Narrowband?","Narrowband is an open-source (MIT) proxy for the Model Context Protocol. It runs between an AI client and MCP servers, shortens tool definitions, can load them on demand, and caps oversized tool responses to save tokens. It is unrelated to narrowband radio or NB-IoT."],
   ["Does it change what my tools do?","No. Calls reach the same server with the same arguments. Narrowband changes what the model reads: shorter definitions, and capped responses."],
   ["What is the catch with --lazy?","The model spends an extra step looking a tool up, and your client sees every call as call_tool, so per-tool approval rules stop applying. It is off unless you turn it on."],
   ["My client already searches tools on demand. Do I still need this?","For tool definitions, much less. Response caps and deny lists still help. The audit tells you if it is not worth it."],
@@ -55,17 +56,17 @@ const faq = [
       setTimeout(() => { if (!window.__nb) document.documentElement.classList.remove("js", "motion"); }, 3000);
     }
   </script>
-  <title>Narrowband: cut MCP token overhead for AI agent teams</title>
+  <title>Narrowband: MCP Proxy That Cuts Tool Token Usage</title>
   <link rel="canonical" href="https://narrowband.us.ci/" />
   <meta name="robots" content="index, follow" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Narrowband" />
   <meta property="og:url" content="https://narrowband.us.ci/" />
-  <meta property="og:title" content="Narrowband: cut MCP token overhead for AI agent teams" />
+  <meta property="og:title" content="Narrowband: MCP Proxy That Cuts Tool Token Usage" />
   <meta property="og:description" content="Open-source MCP proxy that slims tool definitions, loads tools on demand and caps oversized responses." />
   <meta property="og:image" content="https://narrowband.us.ci/og-image.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Narrowband: cut MCP token overhead for AI agent teams" />
+  <meta name="twitter:title" content="Narrowband: MCP Proxy That Cuts Tool Token Usage" />
   <meta name="twitter:description" content="Drop-in MCP proxy that slims tool definitions and bounds oversized responses." />
   <meta name="twitter:image" content="https://narrowband.us.ci/og-image.jpg" />
   <script type="application/ld+json" set:html={JSON.stringify({
@@ -80,27 +81,23 @@ const faq = [
       {
         "@type": "Organization",
         "name": "Narrowband",
-        "url": "https://narrowband.us.ci",
-        "logo": "https://narrowband.us.ci/og-image.jpg",
+        "url": "https://narrowband.us.ci/",
+        "@id": "https://narrowband.us.ci/#organization",
+        "logo": "https://narrowband.us.ci/logo.png",
+        "sameAs": ["https://github.com/ashanpicture-hue/narrowband", "https://www.npmjs.com/package/@narrowband/proxy"],
         "email": "hello@narrowband.us.ci"
-      },
-      {
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-          {
-            "@type": "ListItem",
-            "position": 1,
-            "name": "Home",
-            "item": "https://narrowband.us.ci/"
-          }
-        ]
       },
       {
         "@type": "SoftwareApplication",
         "name": "Narrowband",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Windows, macOS, Linux",
-        "url": "https://narrowband.us.ci",
+        "url": "https://narrowband.us.ci/",
+        "image": "https://narrowband.us.ci/og-image.jpg",
+        "downloadUrl": "https://www.npmjs.com/package/@narrowband/proxy",
+        "license": "https://opensource.org/license/mit",
+        "sameAs": "https://github.com/ashanpicture-hue/narrowband",
+        "publisher": { "@id": "https://narrowband.us.ci/#organization" },
         "description": "Drop-in MCP proxy that slims tool definitions and bounds oversized responses with no code changes.",
         "offers": [
           { "@type": "Offer", "price": "0", "priceCurrency": "USD", "name": "Free (MIT)" },
@@ -164,7 +161,7 @@ const faq = [
     <video data-speed="-0.25" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260424_064411_9e9d7f84-9277-41f4-ab10-59172d89e6be.mp4" poster="https://images.unsplash.com/photo-1557683316-973673baf926?w=1600&q=60" preload="auto" autoplay loop muted playsinline aria-hidden="true"></video>
     <span class="eyebrow intro" style="--d:0">MCP context-diet proxy for agent teams</span>
     <h1><span class="line"><span style="--d:1">Stop paying for <em>tools</em></span></span> <span class="line"><span style="--d:2">nobody called</span></span></h1>
-    <p class="lede intro" style="--d:4">Narrowband sits between your AI client and your MCP servers. In our benchmark it cut tool-definition tokens by {total.saved} by slimming, and by {total.lazySaved} with on-demand loading. No code changes.</p>
+    <p class="lede intro" style="--d:4">Narrowband is an open-source MCP proxy that sits between your AI client and your MCP servers. In our benchmark it cut tool-definition tokens by {total.saved} by slimming, and by {total.lazySaved} with on-demand loading. No code changes.</p>
     <div class="cta intro" style="--d:5"><a class="btn dark" href="#story">Watch the tokens drop</a><a class="btn ghost" href="/audit/?plan=audit">Get a $99 audit</a></div>
     <div class="tray intro" style="--d:6">
       <div class="card">
@@ -196,7 +193,7 @@ const faq = [
 
   <section class="panel" id="problem" data-ghost="overhead">
     <h2 class="split" data-r>{headings.problem.map((w, i) => <Fragment><span class="w"><span style={`--i:${i}`}>{w}</span></span>{" "}</Fragment>)}</h2>
-    <p>Every server you connect adds its full tool list to the context. Unless your client loads tools on demand, you pay for all of it on every turn.</p>
+    <p>Every server you connect adds its full tool list to the context. Unless your client loads tools on demand, you pay for all of it on every turn. Read <a class="link" href="/guides/reduce-mcp-token-usage/">how to reduce MCP token usage</a>.</p>
     <div class="grid">
       <div class="card" data-r><h3>Bigger API bills</h3><p>Definitions are sent again on every turn. Our {servers.length} benchmark servers cost {fmtN(total.before)} tokens before any work.</p></div>
       <div class="card" data-r><h3>Wrong tool calls</h3><p>Dozens of near-identical tools leave the model undecided, and it picks the wrong one more often.</p></div>
@@ -268,38 +265,38 @@ const faq = [
         <p class="f-tag">Make every token count</p>
       </div>
       <div class="f-col"><h3>Product</h3><ul><li><a href="#problem">Why</a></li><li><a href="#story">How it works</a></li><li><a href="#benchmark">Benchmark</a></li></ul></div>
-      <div class="f-col"><h3>Setup</h3><ul><li><a href="#install">Install</a></li><li><a href="/docs/">Docs</a></li><li><a href="/benchmarks/">Benchmarks</a></li><li><a href="/security/">Security</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li></ul></div>
+      <div class="f-col"><h3>Setup</h3><ul><li><a href="#install">Install</a></li><li><a href="/docs/">Docs</a></li><li><a href="/guides/">MCP guides</a></li><li><a href="/benchmarks/">Benchmarks</a></li><li><a href="/security/">Security</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li></ul></div>
       <div class="f-col"><h3>Works with</h3><ul><li><span>Cursor</span></li><li><span>Claude Code</span></li><li><span>Claude Desktop</span></li><li><span>n8n</span></li></ul></div>
-      <div class="f-col"><h3>Contact</h3><ul><li><a href="/audit/?plan=audit">Book an audit</a></li><li><a href="/sample-report.html">Sample report</a></li><li><a href="mailto:hello@narrowband.us.ci">Email us</a></li></ul></div>
+      <div class="f-col"><h3>Contact</h3><ul><li><a href="/audit/">Book an audit</a></li><li><a href="/sample-report.html">Sample report</a></li><li><a href="mailto:hello@narrowband.us.ci">Email us</a></li></ul></div>
       <p class="f-note">Built for teams running several MCP servers. Token counts use <b>cl100k_base</b>, an approximation for Claude and Gemini.</p>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
       <p class="f-copy">&copy; 2026 Narrowband</p>
       <div class="f-badges" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%;position:relative;z-index:2;">
-        <a href="https://unitelist.com/product/narrowband" target="_blank" rel="noopener noreferrer nofollow"><img src="https://unitelist.com/assets/images/badge-dark.png" alt="Listed on Unite List" height="54"></a>
+        <a href="https://unitelist.com/product/narrowband" target="_blank" rel="noopener noreferrer nofollow"><img loading="lazy" decoding="async" src="https://unitelist.com/assets/images/badge-dark.png" alt="Listed on Unite List" height="54"></a>
         <a href="https://toolfame.com/" target="_blank" rel="noopener noreferrer nofollow">
-        <img src="https://toolfame.com/badge-light.svg" alt="Featured on toolfame.com" style="height: 54px; width: auto;" />
+        <img loading="lazy" decoding="async" src="https://toolfame.com/badge-light.svg" alt="Featured on toolfame.com" style="height: 54px; width: auto;" />
         </a>
-        <a href="https://toolfio.com/item/narrowband" target="_blank" rel="noopener noreferrer nofollow"><img src="https://toolfio.com/toolfio-light-badge.png" alt="Featured on Toolfio" width="200" height="54" /></a>
+        <a href="https://toolfio.com/item/narrowband" target="_blank" rel="noopener noreferrer nofollow"><img loading="lazy" decoding="async" src="https://toolfio.com/toolfio-light-badge.png" alt="Featured on Toolfio" width="200" height="54" /></a>
         <a href="https://findly.tools/narrowband?utm_source=narrowband&utm_medium=badge" target="_blank" rel="noopener noreferrer nofollow">
-          <img src="https://findly.tools/badges/findly-tools-badge-light.svg" alt="Featured on Findly.tools" width="175" height="55" />
+          <img loading="lazy" decoding="async" src="https://findly.tools/badges/findly-tools-badge-light.svg" alt="Featured on Findly.tools" width="175" height="55" />
         </a>
         <a href="https://lookingfortools.com/projects/narrowband?utm_source=badge" target="_blank" rel="noopener noreferrer nofollow">
-          <img src="https://lookingfortools.com/lookingfortools/images/badges/featured-on-light.svg" alt="Featured on Looking For Tools" style="height:44px;width:auto"/>
+          <img loading="lazy" decoding="async" src="https://lookingfortools.com/lookingfortools/images/badges/featured-on-light.svg" alt="Featured on Looking For Tools" style="height:44px;width:auto"/>
         </a>
         <a href="https://devhub.best/projects/narrowband?utm_source=badge" target="_blank" rel="noopener noreferrer">
-          <img src="https://r2.direasy-multi-tenant.focusapps.app/uploads/616d0b1a-3979-4b8c-94d1-b4f1fedd3ead/1783239702078/53yqmim54zv/featured-on-light.svg" alt="Featured on DevHub" style="height:44px;width:auto"/>
+          <img loading="lazy" decoding="async" src="https://r2.direasy-multi-tenant.focusapps.app/uploads/616d0b1a-3979-4b8c-94d1-b4f1fedd3ead/1783239702078/53yqmim54zv/featured-on-light.svg" alt="Featured on DevHub" style="height:44px;width:auto"/>
         </a>
-        <a href="https://marketingdb.live" target="_blank" rel="noopener"><img src="https://marketingdb.live/badge.svg" alt="Launched on MarketingDB" width="190" height="44"/></a>
+        <a href="https://marketingdb.live" target="_blank" rel="noopener"><img loading="lazy" decoding="async" src="https://marketingdb.live/badge.svg" alt="Launched on MarketingDB" width="190" height="44"/></a>
         <a href="https://auraplusplus.com/projects/narrowband-mcp-proxy-for-ai-teams" target="_blank" rel="noopener noreferrer nofollow" title="View this project on Aura++">
-          <img src="https://auraplusplus.com/images/badges/featured-on-light.svg" alt="Featured on Aura++" width="150" height="44" />
+          <img loading="lazy" decoding="async" src="https://auraplusplus.com/images/badges/featured-on-light.svg" alt="Featured on Aura++" width="150" height="44" />
         </a>
-        <a href="https://outvote.lol/p/narrowband-us-ci?ref=badge" target="_blank" rel="noopener noreferrer nofollow"><img src="https://outvote.lol/badge.svg?theme=light&amp;draft=5782db5b-3308-41d5-bf0a-fc3397888a86" alt="Discover us on Outvote" width="190" height="48" /></a>
-        <a href="https://sumodir.com" target="_blank" rel="dofollow"><img src="https://sumodir.com/badge.png" alt="Featured on SumoDir" width="200" height="54" /></a>
-        <a href="https://stackboo.com/tools/narrowband" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;"><img src="https://stackboo.com/badge/narrowband.votes.svg" alt="Featured on Stackboo" height="46" style="display:block;height:46px;width:auto;" /></a>
-        <a href="https://dropyoururl.app/p/narrowband?ref=sI3j60a31_3wUtzE" target="_blank" rel="noopener noreferrer" title="Dropped on dropyoururl" style="display:inline-flex;align-items:center;"><img src="https://dropyoururl.app/badge/sI3j60a31_3wUtzE.svg" alt="Dropped on dropyoururl" width="168" height="48" style="display:block;height:auto;" /></a>
-        <a href="https://twelve.tools" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;"><img src="https://twelve.tools/badge0-white.svg" alt="Featured on Twelve Tools" width="110" height="30" style="display:block;height:auto;" /></a>
-        <a href="https://fazier.com/launches/narrowband.us.ci" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;"><img src="https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=launched&theme=light" width="100" alt="Fazier badge" style="display:block;height:auto;" /></a>
+        <a href="https://outvote.lol/p/narrowband-us-ci?ref=badge" target="_blank" rel="noopener noreferrer nofollow"><img loading="lazy" decoding="async" src="https://outvote.lol/badge.svg?theme=light&amp;draft=5782db5b-3308-41d5-bf0a-fc3397888a86" alt="Discover us on Outvote" width="190" height="48" /></a>
+        <a href="https://sumodir.com" target="_blank" rel="dofollow"><img loading="lazy" decoding="async" src="https://sumodir.com/badge.png" alt="Featured on SumoDir" width="200" height="54" /></a>
+        <a href="https://stackboo.com/tools/narrowband" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;"><img loading="lazy" decoding="async" src="https://stackboo.com/badge/narrowband.votes.svg" alt="Featured on Stackboo" height="46" style="display:block;height:46px;width:auto;" /></a>
+        <a href="https://dropyoururl.app/p/narrowband?ref=sI3j60a31_3wUtzE" target="_blank" rel="noopener noreferrer" title="Dropped on dropyoururl" style="display:inline-flex;align-items:center;"><img loading="lazy" decoding="async" src="https://dropyoururl.app/badge/sI3j60a31_3wUtzE.svg" alt="Dropped on dropyoururl" width="168" height="48" style="display:block;height:auto;" /></a>
+        <a href="https://twelve.tools" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;"><img loading="lazy" decoding="async" src="https://twelve.tools/badge0-white.svg" alt="Featured on Twelve Tools" width="110" height="30" style="display:block;height:auto;" /></a>
+        <a href="https://fazier.com/launches/narrowband.us.ci" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;"><img loading="lazy" decoding="async" src="https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=launched&theme=light" width="100" alt="Fazier badge" style="display:block;height:auto;" /></a>
       </div>
     </div>
     <div class="f-word" aria-hidden="true">Narrowband</div>

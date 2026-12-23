@@ -28,6 +28,12 @@ npx @narrowband/proxy audit ~/.cursor/mcp.json
 
 Full usage, configuration and client snippets: [packages/proxy/README.md](./packages/proxy/README.md).
 
+## Guides
+
+- [How to reduce MCP token usage](https://narrowband.us.ci/guides/reduce-mcp-token-usage/)
+- [MCP tool response too large: how to fix it](https://narrowband.us.ci/guides/mcp-tool-response-too-large/)
+- [MCP lazy loading vs tool search](https://narrowband.us.ci/guides/mcp-lazy-loading-vs-tool-search/)
+
 ## Development
 
 ```bash

@@ -32,4 +32,20 @@
     <loc>https://narrowband.us.ci/sample-report.html</loc>
     <lastmod>2026-12-24</lastmod>
   </url>
+  <url>
+    <loc>https://narrowband.us.ci/guides/</loc>
+    <lastmod>2026-12-24</lastmod>
+  </url>
+  <url>
+    <loc>https://narrowband.us.ci/guides/reduce-mcp-token-usage/</loc>
+    <lastmod>2026-12-24</lastmod>
+  </url>
+  <url>
+    <loc>https://narrowband.us.ci/guides/mcp-tool-response-too-large/</loc>
+    <lastmod>2026-12-24</lastmod>
+  </url>
+  <url>
+    <loc>https://narrowband.us.ci/guides/mcp-lazy-loading-vs-tool-search/</loc>
+    <lastmod>2026-12-24</lastmod>
+  </url>
 </urlset>

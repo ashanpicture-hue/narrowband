@@ -32,9 +32,16 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#ededed" />
-  <title>Book an MCP token audit | Narrowband</title>
+  <title>MCP Token Audit for Teams, $99 One-Time | Narrowband</title>
   <meta name="description" content="Book a $99 MCP token audit: a written report on what each server costs and what to change." />
   <link rel="canonical" href="https://narrowband.us.ci/audit/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://narrowband.us.ci/audit/" />
+  <meta property="og:title" content="Book an MCP token audit | Narrowband" />
+  <meta property="og:description" content="A written report on what each MCP server costs in tokens and what to change. $99, one time." />
+  <meta property="og:site_name" content="Narrowband" />
+  <meta property="og:image" content="https://narrowband.us.ci/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="robots" content="index, follow" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <script type="application/ld+json" set:html={JSON.stringify({
@@ -273,7 +280,7 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
       next.disabled = true; next.textContent = "Sending…";
       try {
         // The server verifies the human check, emails the owner and, when configured, stores the lead.
-        const lead = await fetch("/api/lead", {
+        const lead = await fetch("/api/lead/", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

@@ -1,0 +1,44 @@
+---
+import Guide from "../../layouts/Guide.astro";
+---
+<Guide slug="mcp-tool-response-too-large">
+  <p>An MCP response is too large when a tool returns more text than your client will keep in the conversation. Fix it at the source by asking for less data, raise the client's limit if you really need the whole result, or cap responses in a proxy so the model gets the first part and a note on how to get more.</p>
+
+  <h2>What are Claude Code's MCP output limits?</h2>
+  <p>According to the <a class="link" href="https://code.claude.com/docs/en/mcp">Claude Code MCP documentation</a>, checked on 24 December 2026:</p>
+  <table class="bench-table">
+    <thead><tr><th>Limit</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>10,000 tokens</td><td>A warning is shown</td></tr>
+      <tr><td>25,000 tokens (default maximum)</td><td>A successful text result is saved to a file and replaced by a message naming the file</td></tr>
+      <tr><td>50,000 characters</td><td>Text results are saved to a file, for tools that declare no limit of their own</td></tr>
+    </tbody>
+  </table>
+  <p>You can raise the token maximum before starting Claude Code. It does not change the 50,000 character rule.</p>
+  <pre><code>export MAX_MCP_OUTPUT_TOKENS=50000</code></pre>
+  <p>If you write the server, a tool can raise its own threshold with <code>_meta["anthropic/maxResultSizeChars"]</code> in its <code>tools/list</code> entry, up to 500,000 characters.</p>
+
+  <h2>Ask the tool for less</h2>
+  <ul>
+    <li>Use the tool's <code>limit</code>, <code>page</code> or <code>per_page</code> argument.</li>
+    <li>Select columns or fields instead of returning whole records.</li>
+    <li>Filter by date, status or path before returning results.</li>
+    <li>If you write the server, paginate by default and return IDs that a second call can expand.</li>
+  </ul>
+
+  <h2>Cap responses in any client</h2>
+  <p>When you cannot change the server, a proxy can enforce a budget between it and the client. Narrowband caps each <code>tools/call</code> result at 2,000 tokens by default. JSON stays valid and carries a note on how to ask for more. Errors, images, resources and file-read tools are never cut.</p>
+  <pre><code>npx @narrowband/proxy --max-response-tokens 4000 -- npx -y @modelcontextprotocol/server-github</code></pre>
+  <p>Budgets can differ per tool in <code>narrowband.json</code>. A value of <code>0</code> turns capping off:</p>
+  <pre><code>{`{
+  "servers": {
+    "github": {
+      "tools": {
+        "list_issues": { "maxResponseTokens": 4000 },
+        "get_file_contents": { "maxResponseTokens": 0 }
+      }
+    }
+  }
+}`}</code></pre>
+  <p>A cap drops data. If a task needs every row, raise the budget for that tool or page through the results. All flags are in the <a class="link" href="/docs/">configuration reference</a>.</p>
+</Guide>

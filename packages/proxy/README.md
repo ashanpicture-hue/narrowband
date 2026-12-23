@@ -121,6 +121,12 @@ A budget of `0` turns capping off for a server or tool.
 
 Proxy flags: `--name`, `--config`, `--lazy`, `--header`, `--header-env`, `--max-response-tokens`, `--desc-max-chars`, `--no-slim`, `--no-bound`, `--log`, `--profile`, `--dry-run`, `--quiet`.
 
+## Guides
+
+- [How to reduce MCP token usage](https://narrowband.us.ci/guides/reduce-mcp-token-usage/)
+- [MCP tool response too large: how to fix it](https://narrowband.us.ci/guides/mcp-tool-response-too-large/)
+- [MCP lazy loading vs tool search](https://narrowband.us.ci/guides/mcp-lazy-loading-vs-tool-search/)
+
 ## Privacy
 
 No telemetry and no license checks. The proxy only talks to the servers you point it at. Savings are logged locally to `~/.narrowband/savings.jsonl`.

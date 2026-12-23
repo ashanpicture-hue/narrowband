@@ -1,0 +1,60 @@
+---
+import "../../styles/fonts.css";
+import "../../styles/global.css";
+import Analytics from "../../components/Analytics.astro";
+import ConsentBanner from "../../components/ConsentBanner.astro";
+import { guides } from "../../lib/guides";
+
+const O = "https://narrowband.us.ci";
+const title = "MCP token usage guides";
+const description = "Practical guides to MCP context bloat: reducing tool-definition tokens, fixing oversized tool responses and loading tools on demand.";
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title} | Narrowband</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={`${O}/guides/`} />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content={`${O}/guides/`} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:image" content={`${O}/og-image.jpg`} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <script type="application/ld+json" set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Home", "item": `${O}/` },
+      { "@type": "ListItem", "position": 2, "name": "Guides", "item": `${O}/guides/` },
+    ],
+  })} />
+  <Analytics />
+</head>
+<body>
+  <header class="panel" style="padding-bottom: 1rem;">
+    <nav style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:center;">
+      <a class="link" href="/">Home</a>
+      <a class="link" href="/docs/">Docs</a>
+      <a class="link" href="/benchmarks/">Benchmarks</a>
+      <a class="link" href="/security/">Security</a>
+      <a class="link" href="/guides/">Guides</a>
+    </nav>
+  </header>
+
+  <main class="panel">
+    <h1>{title}</h1>
+    <p>{description}</p>
+    {guides.map((g) => (
+      <Fragment>
+        <h2><a class="link" href={`/guides/${g.slug}/`}>{g.title}</a></h2>
+        <p>{g.description}</p>
+      </Fragment>
+    ))}
+  </main>
+  <ConsentBanner />
+</body>
+</html>

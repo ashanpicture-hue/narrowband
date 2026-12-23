@@ -1,0 +1,86 @@
+---
+import "../styles/fonts.css";
+import "../styles/global.css";
+import Analytics from "../components/Analytics.astro";
+import ConsentBanner from "../components/ConsentBanner.astro";
+import { guides } from "../lib/guides";
+
+const { slug } = Astro.props;
+const guide = guides.find((g) => g.slug === slug)!;
+const O = "https://narrowband.us.ci";
+const url = `${O}/guides/${slug}/`;
+const updated = new Date(guide.updated).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const schema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": `${O}/` },
+        { "@type": "ListItem", "position": 2, "name": "Guides", "item": `${O}/guides/` },
+        { "@type": "ListItem", "position": 3, "name": guide.title, "item": url },
+      ],
+    },
+    {
+      "@type": "TechArticle",
+      "headline": guide.title,
+      "description": guide.description,
+      "url": url,
+      "image": `${O}/og-image.jpg`,
+      "datePublished": guide.published,
+      "dateModified": guide.updated,
+      "author": { "@type": "Organization", "name": "Narrowband", "url": `${O}/` },
+      "publisher": { "@type": "Organization", "name": "Narrowband", "url": `${O}/`, "logo": `${O}/logo.png` },
+    },
+  ],
+};
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{guide.title} | Narrowband</title>
+  <meta name="description" content={guide.description} />
+  <link rel="canonical" href={url} />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Narrowband" />
+  <meta property="og:url" content={url} />
+  <meta property="og:title" content={guide.title} />
+  <meta property="og:description" content={guide.description} />
+  <meta property="og:image" content={`${O}/og-image.jpg`} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+  <Analytics />
+</head>
+<body>
+  <header class="panel" style="padding-bottom: 1rem;">
+    <nav style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:center;">
+      <a class="link" href="/">Home</a>
+      <a class="link" href="/docs/">Docs</a>
+      <a class="link" href="/benchmarks/">Benchmarks</a>
+      <a class="link" href="/security/">Security</a>
+      <a class="link" href="/guides/">Guides</a>
+    </nav>
+  </header>
+
+  <main class="panel doc">
+    <h1>{guide.title}</h1>
+    <p><small>By Narrowband · Updated <time datetime={guide.updated}>{updated}</time></small></p>
+    <slot />
+    <h2>More guides</h2>
+    <ul>
+      {guides.filter((g) => g.slug !== slug).map((g) => <li><a class="link" href={`/guides/${g.slug}/`}>{g.title}</a></li>)}
+    </ul>
+    <p>Want the numbers for your own setup? Run <code>npx @narrowband/proxy audit &lt;mcp.json&gt;</code>, or have us do it with a <a class="link" href="/audit/">written MCP token audit</a>.</p>
+  </main>
+  <ConsentBanner />
+</body>
+</html>
+
+<style>
+  .doc :global(h2) { margin: 2.5rem 0 0.75rem; font-size: 1.6rem; line-height: 1.2; }
+  .doc :global(pre) { overflow-x: auto; }
+  .doc :global(li) { margin: 0.35rem 0; }
+</style>

@@ -1,0 +1,43 @@
+---
+import Guide from "../../layouts/Guide.astro";
+import { loadBenchResults } from "../../lib/bench";
+
+const { rows, total, servers } = loadBenchResults();
+const n = (v: number) => v.toLocaleString("en-US");
+---
+<Guide slug="reduce-mcp-token-usage">
+  <p>To reduce MCP token usage, disconnect servers you do not use, hide tools you never call, load tool definitions on demand, and cap large tool responses. The first two cost nothing. In our benchmark of {total.tools} tools across {servers.length} servers, the definitions alone took {n(total.before)} tokens before any work started.</p>
+
+  <h2>Where do MCP tokens go?</h2>
+  <p>There are two costs. The first is tool definitions: each connected server returns a <code>tools/list</code> catalog with names, descriptions and JSON schemas, and a client that loads it up front sends it with every request. The second is tool results: whatever a tool returns stays in the conversation and is sent again on later turns.</p>
+
+  <h2>1. Measure each server first</h2>
+  <p>Find out which server is expensive before changing anything. In Claude Code, <code>/context</code> shows what fills the window. For any <code>mcp.json</code>, this command starts each server and counts its definitions, so only run it on a config you trust:</p>
+  <pre><code>npx @narrowband/proxy audit ~/.cursor/mcp.json</code></pre>
+
+  <h2>2. Disconnect servers and hide unused tools</h2>
+  <p>A server you are not using for this project should not be connected. Where you need the server but not all of it, use your client's tool toggles, or a deny list in a proxy:</p>
+  <pre><code>{`{
+  "servers": {
+    "github": { "deny": ["*_gist*", "create_or_update_file"] }
+  }
+}`}</code></pre>
+
+  <h2>3. Load tool definitions on demand</h2>
+  <p>With on-demand loading, the model starts with a short list and fetches a full definition only when it needs one. Some clients do this themselves: Claude Code has tool search on by default for current models. For clients that do not, a proxy can do it. See <a class="link" href="/guides/mcp-lazy-loading-vs-tool-search/">MCP lazy loading vs tool search</a>.</p>
+
+  <h2>4. Cap large tool responses</h2>
+  <p>One unfiltered database query or log read can cost more than every definition combined. Ask tools for fewer rows and fields, and set a ceiling for the rest. See <a class="link" href="/guides/mcp-tool-response-too-large/">fixing oversized MCP responses</a>.</p>
+
+  <h2>How much can you save?</h2>
+  <p>It depends on how wordy your servers are. Slimming descriptions and schema boilerplate saved {total.saved} in our benchmark, and on-demand loading saved {total.lazySaved} of the up-front cost. Definitions looked up during a task add tokens back, and with prompt caching the money saved is smaller than the tokens saved.</p>
+  <table class="bench-table">
+    <thead><tr><th>Server</th><th>Tools</th><th>Before</th><th>Slimmed</th><th>On demand</th></tr></thead>
+    <tbody>{rows.map((r) => <tr><td>{r.server}</td><td>{r.tools}</td><td>{n(r.before)}</td><td>{n(r.slimmed)}</td><td>{n(r.lazy)}</td></tr>)}</tbody>
+  </table>
+  <p>Counts use <code>cl100k_base</code>, an approximation for Claude and Gemini. <a class="link" href="/benchmarks/">Method and how to reproduce</a>.</p>
+
+  <h2>Set it up with Narrowband</h2>
+  <p>Narrowband is our open-source (MIT) proxy for steps 2 to 4. Wrapping a config keeps a backup, and <code>unwrap</code> undoes it.</p>
+  <pre><code>npx @narrowband/proxy wrap ~/.cursor/mcp.json</code></pre>
+</Guide>

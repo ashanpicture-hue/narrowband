@@ -17,7 +17,10 @@ import ConsentBanner from "../components/ConsentBanner.astro";
   <meta property="og:url" content="https://narrowband.us.ci/security/" />
   <meta property="og:title" content="Narrowband Security: Local-Only MCP Proxy Architecture" />
   <meta property="og:description" content="Runs on your machine, allow/deny tool blocking, preserved MCP safety hints." />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:site_name" content="Narrowband" />
+  <meta property="og:image" content="https://narrowband.us.ci/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [
@@ -45,6 +48,7 @@ import ConsentBanner from "../components/ConsentBanner.astro";
       <a class="link" href="/docs/">Docs</a>
       <a class="link" href="/benchmarks/">Benchmarks</a>
       <a class="link" href="/security/">Security</a>
+      <a class="link" href="/guides/">Guides</a>
     </nav>
   </header>
 

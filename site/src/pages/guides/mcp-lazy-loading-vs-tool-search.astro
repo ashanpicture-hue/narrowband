@@ -1,0 +1,32 @@
+---
+import Guide from "../../layouts/Guide.astro";
+import { loadBenchResults } from "../../lib/bench";
+
+const { total } = loadBenchResults();
+const n = (v: number) => v.toLocaleString("en-US");
+---
+<Guide slug="mcp-lazy-loading-vs-tool-search">
+  <p>Lazy loading and tool search solve the same problem: the model does not need every MCP tool definition up front. Tool search is built into the client. Lazy loading in a proxy gives the same effect to clients that lack it. If your client already searches tools on demand, a proxy adds little for definitions.</p>
+
+  <h2>Does Claude Code already load MCP tools on demand?</h2>
+  <p>Yes, on current models. The <a class="link" href="https://code.claude.com/docs/en/mcp">Claude Code documentation</a> (checked on 24 December 2026) says tool search is enabled by default, so MCP tools are deferred and discovered when needed. Definitions load up front if <code>ENABLE_TOOL_SEARCH</code> is <code>false</code>, on older models, or when the <code>ToolSearch</code> tool is denied.</p>
+
+  <h2>How does lazy loading in a proxy work?</h2>
+  <p>With <code>--lazy</code>, Narrowband replaces a server's catalog with two tools. <code>find_tools</code> lists the available tool names and returns full definitions for the ones the model asks about. <code>call_tool</code> runs one of them. In our benchmark this cut up-front tokens from {n(total.before)} to {n(total.lazy)}, a {total.lazySaved} reduction.</p>
+  <pre><code>npx @narrowband/proxy wrap ~/.cursor/mcp.json --lazy</code></pre>
+
+  <h2>How do they compare?</h2>
+  <table class="bench-table">
+    <thead><tr><th></th><th>Client tool search</th><th>Proxy lazy loading</th></tr></thead>
+    <tbody>
+      <tr><td>Setup</td><td>None where on by default</td><td>One change to the MCP config</td></tr>
+      <tr><td>Which clients</td><td>Only clients that implement it</td><td>Clients that run stdio MCP servers</td></tr>
+      <tr><td>Per-tool approval rules</td><td>See your client's docs</td><td>Stop applying: every call arrives as <code>call_tool</code></td></tr>
+      <tr><td>Extra step per task</td><td>A search</td><td>A lookup</td></tr>
+      <tr><td>Caps large responses</td><td>Depends on the client</td><td>Yes</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What should you watch out for?</h2>
+  <p>Because the client sees every call as <code>call_tool</code>, marked destructive, rules that allow or ask for individual tools no longer match. Narrowband's <code>deny</code> list still blocks tools. Review destructive tools before turning <code>--lazy</code> on, which is why it is off by default. See <a class="link" href="/security/">security</a>.</p>
+</Guide>

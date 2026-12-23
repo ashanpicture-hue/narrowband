@@ -11,6 +11,12 @@
 - [Sample audit report](https://narrowband.us.ci/sample-report.html)
 - [Security & Privacy](https://narrowband.us.ci/security/): What runs where, and what on-demand loading changes.
 
+## Guides
+
+- [How to reduce MCP token usage](https://narrowband.us.ci/guides/reduce-mcp-token-usage/)
+- [MCP tool response too large](https://narrowband.us.ci/guides/mcp-tool-response-too-large/): Claude Code output limits and how to cap responses.
+- [MCP lazy loading vs tool search](https://narrowband.us.ci/guides/mcp-lazy-loading-vs-tool-search/)
+
 ## Key Facts
 
 - Package: `@narrowband/proxy` (MIT)
