@@ -6,6 +6,7 @@ import "@fontsource/jetbrains-mono/400.css";
 import "../styles/global.css";
 import Analytics from "../components/Analytics.astro";
 import ConsentBanner from "../components/ConsentBanner.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import { loadBenchResults } from "../lib/bench";
 const { rows, total, servers } = loadBenchResults();
 const payload = { before: total.before, lazy: total.lazy };
@@ -120,30 +121,6 @@ const faq = [
   <Analytics />
 </head>
 <body>
-  <div id="preloader" class="preloader" aria-hidden="true">
-    <svg class="preloader-svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <mask id="nb-cutout-mask">
-          <rect width="1000" height="1000" fill="white" />
-          <g class="preloader-logo-group" transform="translate(500 500)">
-            <g transform="translate(-128 -128)">
-              <path
-                fill="black"
-                d="M32 48H96L160 112H224V144H160L96 208H32V176H80L112 144H32V112H112L80 80H32Z"
-              />
-            </g>
-          </g>
-        </mask>
-      </defs>
-      <rect width="1000" height="1000" fill="#0b0f1a" mask="url(#nb-cutout-mask)" />
-    </svg>
-    <svg class="preloader-accent" viewBox="0 0 256 256">
-      <path
-        fill="#ef4d23"
-        d="M32 48H96L160 112H224V144H160L96 208H32V176H80L112 144H32V112H112L80 80H32Z"
-      />
-    </svg>
-  </div>
   <a class="skip" href="#main">Skip to content</a>
   <nav class="nav" aria-label="Main">
     <a class="brand" href="#top"><img src="/favicon.svg" width="30" height="30" alt="" /><b>Narrowband</b></a>
@@ -158,7 +135,9 @@ const faq = [
 
   <main id="main">
   <header class="hero" id="top">
-    <video data-speed="-0.25" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260424_064411_9e9d7f84-9277-41f4-ab10-59172d89e6be.mp4" poster="https://images.unsplash.com/photo-1557683316-973673baf926?w=1600&q=60" preload="auto" autoplay loop muted playsinline aria-hidden="true"></video>
+    <video data-src="/hero.mp4" poster="/hero-poster.jpg" preload="none" loop muted playsinline aria-hidden="true"></video>
+    <div class="hero-shade" aria-hidden="true"></div>
+    <button class="hero-pause" type="button" hidden>Pause motion</button>
     <span class="eyebrow intro" style="--d:0">MCP context-diet proxy for agent teams</span>
     <h1><span class="line"><span style="--d:1">Stop paying for <em>tools</em></span></span> <span class="line"><span style="--d:2">nobody called</span></span></h1>
     <p class="lede intro" style="--d:4">Narrowband is an open-source MCP proxy that sits between your AI client and your MCP servers. In our benchmark it cut tool-definition tokens by {total.saved} by slimming, and by {total.lazySaved} with on-demand loading. No code changes.</p>
@@ -171,7 +150,7 @@ const faq = [
       <div class="card meterbox">
         <h2 class="mini">Tokens per turn</h2>
         <div class="num" id="total">{fmtN(total.lazy)}</div>
-        <div class="meter"><i id="fill" data-max={total.before} style={`width:${(total.lazy / total.before) * 100}%`}></i></div>
+        <div class="meter"><i id="fill" data-max={total.before} style={`transform:scaleX(${total.lazy / total.before})`}></i></div>
         <p id="note" aria-live="polite">{fmtN(total.before - total.lazy)} tokens fewer up front</p>
         <button class="btn" id="proxy" type="button" aria-pressed="true">On-demand loading on</button>
         <p><small>Measured, approximate counts. Looked-up definitions add tokens during a task. Tap a server to remove it.</small></p>
@@ -191,7 +170,7 @@ const faq = [
     </div>
   </section>
 
-  <section class="panel" id="problem" data-ghost="overhead">
+  <section class="panel" id="problem">
     <h2 class="split" data-r>{headings.problem.map((w, i) => <Fragment><span class="w"><span style={`--i:${i}`}>{w}</span></span>{" "}</Fragment>)}</h2>
     <p>Every server you connect adds its full tool list to the context. Unless your client loads tools on demand, you pay for all of it on every turn. Read <a class="link" href="/guides/reduce-mcp-token-usage/">how to reduce MCP token usage</a>.</p>
     <div class="grid">
@@ -201,7 +180,7 @@ const faq = [
     </div>
   </section>
 
-  <section class="panel dark-panel" data-ghost="proxy">
+  <section class="panel dark-panel">
     <h2 class="split" data-r>{headings.fixes.map((w, i) => <Fragment><span class="w"><span style={`--i:${i}`}>{w}</span></span>{" "}</Fragment>)}</h2>
     <div class="grid">
       <div class="card" data-r><h3>Slims tool definitions</h3><p>Verbose descriptions and redundant JSON fields are stripped from tools/list. Every parameter stays. With --lazy, definitions are loaded only when needed.</p></div>
@@ -225,7 +204,7 @@ const faq = [
     <code>{cmd}</code>
   </section>
 
-  <section class="panel" id="benchmark" data-ghost="measured">
+  <section class="panel" id="benchmark">
     <h2 class="split" data-r>{headings.bench.map((w, i) => <Fragment><span class="w"><span style={`--i:${i}`}>{w}</span></span>{" "}</Fragment>)}</h2>
     <p>Counted with cl100k_base, an approximation for Claude and Gemini. Savings from slimming depend on how wordy a server is.</p>
     <div class="scroll card"><table>
@@ -257,93 +236,68 @@ const faq = [
     {faq.map(([q,a]) => <details data-r><summary>{q}</summary><p>{a}</p></details>)}
   </section>
   </main>
-  <footer class="site-footer">
-    <div class="f-grid">
-      <div class="f-brand">
-        <img class="f-mark" src="/favicon.svg" width="56" height="56" alt="" />
-        <p class="f-name">Narrowband</p>
-        <p class="f-tag">Make every token count</p>
-      </div>
-      <div class="f-col"><h3>Product</h3><ul><li><a href="#problem">Why</a></li><li><a href="#story">How it works</a></li><li><a href="#benchmark">Benchmark</a></li></ul></div>
-      <div class="f-col"><h3>Setup</h3><ul><li><a href="#install">Install</a></li><li><a href="/docs/">Docs</a></li><li><a href="/guides/">MCP guides</a></li><li><a href="/benchmarks/">Benchmarks</a></li><li><a href="/security/">Security</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li></ul></div>
-      <div class="f-col"><h3>Works with</h3><ul><li><span>Cursor</span></li><li><span>Claude Code</span></li><li><span>Claude Desktop</span></li><li><span>n8n</span></li></ul></div>
-      <div class="f-col"><h3>Contact</h3><ul><li><a href="/audit/">Book an audit</a></li><li><a href="/sample-report.html">Sample report</a></li><li><a href="mailto:hello@narrowband.us.ci">Email us</a></li></ul></div>
-      <p class="f-note">Built for teams running several MCP servers. Token counts use <b>cl100k_base</b>, an approximation for Claude and Gemini.</p>
-    </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-      <p class="f-copy">&copy; 2026 Narrowband</p>
-      <div class="f-badges" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%;position:relative;z-index:2;">
-        <a href="https://unitelist.com/product/narrowband" target="_blank" rel="noopener noreferrer nofollow"><img loading="lazy" decoding="async" src="https://unitelist.com/assets/images/badge-dark.png" alt="Listed on Unite List" height="54"></a>
-        <a href="https://toolfame.com/" target="_blank" rel="noopener noreferrer nofollow">
-        <img loading="lazy" decoding="async" src="https://toolfame.com/badge-light.svg" alt="Featured on toolfame.com" style="height: 54px; width: auto;" />
-        </a>
-        <a href="https://toolfio.com/item/narrowband" target="_blank" rel="noopener noreferrer nofollow"><img loading="lazy" decoding="async" src="https://toolfio.com/toolfio-light-badge.png" alt="Featured on Toolfio" width="200" height="54" /></a>
-        <a href="https://findly.tools/narrowband?utm_source=narrowband&utm_medium=badge" target="_blank" rel="noopener noreferrer nofollow">
-          <img loading="lazy" decoding="async" src="https://findly.tools/badges/findly-tools-badge-light.svg" alt="Featured on Findly.tools" width="175" height="55" />
-        </a>
-        <a href="https://lookingfortools.com/projects/narrowband?utm_source=badge" target="_blank" rel="noopener noreferrer nofollow">
-          <img loading="lazy" decoding="async" src="https://lookingfortools.com/lookingfortools/images/badges/featured-on-light.svg" alt="Featured on Looking For Tools" style="height:44px;width:auto"/>
-        </a>
-        <a href="https://devhub.best/projects/narrowband?utm_source=badge" target="_blank" rel="noopener noreferrer">
-          <img loading="lazy" decoding="async" src="https://r2.direasy-multi-tenant.focusapps.app/uploads/616d0b1a-3979-4b8c-94d1-b4f1fedd3ead/1783239702078/53yqmim54zv/featured-on-light.svg" alt="Featured on DevHub" style="height:44px;width:auto"/>
-        </a>
-        <a href="https://marketingdb.live" target="_blank" rel="noopener"><img loading="lazy" decoding="async" src="https://marketingdb.live/badge.svg" alt="Launched on MarketingDB" width="190" height="44"/></a>
-        <a href="https://auraplusplus.com/projects/narrowband-mcp-proxy-for-ai-teams" target="_blank" rel="noopener noreferrer nofollow" title="View this project on Aura++">
-          <img loading="lazy" decoding="async" src="https://auraplusplus.com/images/badges/featured-on-light.svg" alt="Featured on Aura++" width="150" height="44" />
-        </a>
-        <a href="https://outvote.lol/p/narrowband-us-ci?ref=badge" target="_blank" rel="noopener noreferrer nofollow"><img loading="lazy" decoding="async" src="https://outvote.lol/badge.svg?theme=light&amp;draft=5782db5b-3308-41d5-bf0a-fc3397888a86" alt="Discover us on Outvote" width="190" height="48" /></a>
-        <a href="https://sumodir.com" target="_blank" rel="dofollow"><img loading="lazy" decoding="async" src="https://sumodir.com/badge.png" alt="Featured on SumoDir" width="200" height="54" /></a>
-        <a href="https://stackboo.com/tools/narrowband" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;"><img loading="lazy" decoding="async" src="https://stackboo.com/badge/narrowband.votes.svg" alt="Featured on Stackboo" height="46" style="display:block;height:46px;width:auto;" /></a>
-        <a href="https://dropyoururl.app/p/narrowband?ref=sI3j60a31_3wUtzE" target="_blank" rel="noopener noreferrer" title="Dropped on dropyoururl" style="display:inline-flex;align-items:center;"><img loading="lazy" decoding="async" src="https://dropyoururl.app/badge/sI3j60a31_3wUtzE.svg" alt="Dropped on dropyoururl" width="168" height="48" style="display:block;height:auto;" /></a>
-        <a href="https://twelve.tools" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;"><img loading="lazy" decoding="async" src="https://twelve.tools/badge0-white.svg" alt="Featured on Twelve Tools" width="110" height="30" style="display:block;height:auto;" /></a>
-        <a href="https://fazier.com/launches/narrowband.us.ci" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;"><img loading="lazy" decoding="async" src="https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=launched&theme=light" width="100" alt="Fazier badge" style="display:block;height:auto;" /></a>
-      </div>
-    </div>
-    <div class="f-word" aria-hidden="true">Narrowband</div>
-  </footer>
+  <SiteFooter />
 
   <script>
     (window as any).__nb = true;
     const $ = (id: string) => document.getElementById(id)!;
     const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // The video is only fetched when motion is welcome, and only plays while on screen.
     const heroVideo = document.querySelector<HTMLVideoElement>(".hero video");
-    if (heroVideo) {
-      const showVideo = () => heroVideo.classList.add("ready");
-      if (still) {
-        heroVideo.pause();
-        showVideo();
-      } else {
-        if (heroVideo.readyState >= 2) showVideo();
-        else {
-          heroVideo.addEventListener("canplay", showVideo, { once: true });
-          heroVideo.addEventListener("loadeddata", showVideo, { once: true });
-          heroVideo.addEventListener("error", showVideo, { once: true });
-        }
-        heroVideo.play().catch(() => {});
-      }
+    const pause = document.querySelector<HTMLButtonElement>(".hero-pause");
+    const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (heroVideo && pause && !still && !saveData) {
+      let stopped = false, seen = true;
+      const sync = () => { if (stopped || !seen) heroVideo.pause(); else heroVideo.play().catch(() => {}); };
+      heroVideo.src = heroVideo.dataset.src!;
+      pause.hidden = false;
+      pause.addEventListener("click", () => {
+        stopped = !stopped;
+        pause.textContent = stopped ? "Play motion" : "Pause motion";
+        sync();
+      });
+      new IntersectionObserver(([e]) => { seen = e.isIntersecting; sync(); }).observe(heroVideo);
     }
+
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
     // Hero calculator
     const srv = [...document.querySelectorAll<HTMLButtonElement>(".srv")];
     const proxy = $("proxy");
     const on = (el: Element) => el.getAttribute("aria-pressed") === "true";
+    // Counts from whatever is showing to the new value, so fast taps never jump.
+    let shown = Number($("total").textContent!.replace(/,/g, "")), counting = 0;
+    function countTo(n: number) {
+      cancelAnimationFrame(counting);
+      const from = shown, start = performance.now();
+      const step = (now: number) => {
+        const k = still ? 1 : clamp((now - start) / 300);
+        shown = from + (n - from) * (1 - (1 - k) ** 3);
+        $("total").textContent = fmt(shown);
+        if (k < 1) counting = requestAnimationFrame(step);
+      };
+      step(start);
+    }
     function update() {
       let before = 0, after = 0;
       srv.filter(on).forEach((s) => { before += +s.dataset.b!; after += +s.dataset.a!; });
       const now = on(proxy) ? after : before;
-      $("total").textContent = fmt(now);
-      $("fill").style.width = `${(now / Number($("fill").dataset.max)) * 100}%`;
+      countTo(now);
+      $("fill").style.transform = `scaleX(${now / Number($("fill").dataset.max)})`;
       $("note").textContent = on(proxy) ? `${fmt(before - after)} tokens fewer up front` : "Every definition is sent on every turn";
       proxy.textContent = on(proxy) ? "On-demand loading on" : "On-demand loading off";
     }
     [...srv, proxy].forEach((b) => b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(!on(b))); update(); }));
     update();
 
+    let copyReset = 0;
     $("copy").addEventListener("click", async (e) => {
       const b = e.currentTarget as HTMLButtonElement;
       try { await navigator.clipboard.writeText(b.dataset.cmd!); b.textContent = "Copied"; }
       catch { b.textContent = "Select the command below"; }
+      clearTimeout(copyReset);
+      copyReset = window.setTimeout(() => (b.textContent = "Copy install command"), 2000);
     });
 
     // Mobile menu closes after choosing a link, on Escape, or on an outside tap
@@ -366,10 +320,12 @@ const faq = [
     const BEFORE = Number($("count").dataset.before), AFTER = Number($("count").dataset.after);
     const N = Math.round(BEFORE / 100), KEEP = Math.max(1, Math.round(AFTER / 100));
     const kept = new Set(Array.from({ length: KEEP }, (_, i) => Math.floor((i * N) / KEEP)));
-    const clamp = (v: number) => Math.min(1, Math.max(0, v));
     const ease = (t: number) => t * t * (3 - 2 * t);
     const rand = (i: number) => { const x = Math.sin(i * 91.7) * 43758.5; return x - Math.floor(x); };
-    let p = still ? 1 : 0, W = 0, H = 0;
+    let p = still ? 1 : 0, chapter = 0, W = 0, H = 0;
+    // Pinned scroll is split into four equal chapters; these are the drawing positions at each boundary.
+    const STOPS = [0.2, 0.36, 0.45, 0.76, 1];
+    const stage = story.querySelector<HTMLElement>(".stage")!;
 
     function draw() {
       ctx.clearRect(0, 0, W, H);
@@ -412,35 +368,25 @@ const faq = [
         ctx.fillRect(line - 3, 0, 6, H); ctx.shadowBlur = 0;
       }
       $("count").textContent = fmt(count >= N ? BEFORE : count <= KEEP && sweep === 1 ? count * (AFTER / KEEP) : count * (BEFORE / N));
-      const c = p < 0.33 ? 0 : p < 0.47 ? 1 : p < 0.74 ? 2 : 3;
-      chapters.forEach((el, i) => el.classList.toggle("on", i === c));
+      chapters.forEach((el, i) => el.classList.toggle("on", i === chapter));
     }
 
-    // Parallax: layers move at different speeds relative to their section
-    const layers = [...document.querySelectorAll<HTMLElement>("[data-speed]")];
-    const ghosts = [...document.querySelectorAll<HTMLElement>("[data-ghost]")];
-    const nav = document.querySelector<HTMLElement>(".nav")!;
+    const progress = document.querySelector<HTMLElement>(".progress")!;
     function frame() {
       queued = false;
       const vh = innerHeight;
-      nav.style.setProperty("--p", String(clamp(scrollY / (document.documentElement.scrollHeight - vh))));
+      const max = document.documentElement.scrollHeight - vh;
+      progress.style.transform = `scaleX(${clamp(scrollY / max)})`;
+      if (still) return;
       const r = story.getBoundingClientRect();
-      if (!still) {
-        const k = innerWidth < 700 ? 0.5 : 1;
-        for (const el of layers) {
-          const b = el.parentElement!.getBoundingClientRect();
-          if (b.bottom < 0 || b.top > vh) continue;
-          const from = el.tagName === "VIDEO" ? b.top : b.top + b.height / 2 - vh / 2;
-          el.style.translate = `0 ${(from * +el.dataset.speed! * k).toFixed(1)}px`;
-        }
-        for (const g of ghosts) {
-          const b = g.getBoundingClientRect();
-          if (b.bottom > 0 && b.top < vh) g.style.setProperty("--g", `${((b.top - vh / 2) * 0.18 * k).toFixed(1)}px`);
-        }
-        // start partway in, so squares are already arriving as the stage comes into view
-        p = clamp((vh * 1.1 - r.top) / r.height);
-        if (r.top < vh && r.bottom > 0) draw();
-      }
+      if (r.top >= vh || r.bottom <= 0) return;
+      const q = clamp((12 - r.top) / (r.height - stage.offsetHeight));
+      chapter = Math.min(3, Math.floor(q * 4));
+      // squares start arriving while the stage is still sliding into view
+      p = q === 0
+        ? clamp((vh - r.top) / (vh - 12)) * STOPS[0]
+        : STOPS[chapter] + (STOPS[chapter + 1] - STOPS[chapter]) * (q * 4 - chapter);
+      draw();
     }
     let queued = false;
     function onScroll() {

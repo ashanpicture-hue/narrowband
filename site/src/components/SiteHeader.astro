@@ -1,0 +1,17 @@
+---
+// Top bar for every page except the home and audit pages.
+import "@fontsource-variable/inter";
+import "@fontsource/instrument-serif/400.css";
+import "@fontsource/instrument-serif/400-italic.css";
+import "@fontsource/jetbrains-mono/400.css";
+const links = [["Docs", "/docs/"], ["Benchmarks", "/benchmarks/"], ["Guides", "/guides/"], ["Security", "/security/"]];
+---
+<nav class="nav sub" aria-label="Main">
+  <a class="brand" href="/"><img src="/favicon.svg" width="30" height="30" alt="" /><b>Narrowband</b></a>
+  <div class="links">{links.map(([l, h]) => <a href={h}>{l}</a>)}</div>
+  <a class="btn" href="/audit/">Get an audit</a>
+  <details class="menu">
+    <summary aria-label="Menu"><span></span></summary>
+    <div>{links.map(([l, h]) => <a href={h}>{l}</a>)}</div>
+  </details>
+</nav>

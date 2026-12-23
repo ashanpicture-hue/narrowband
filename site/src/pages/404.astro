@@ -1,5 +1,6 @@
 ---
-import "../styles/fonts.css";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import "../styles/global.css";
 ---
 <!doctype html>
@@ -12,9 +13,11 @@ import "../styles/global.css";
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 </head>
 <body>
+  <SiteHeader />
   <main class="panel">
     <h1>Page not found</h1>
     <p>That address does not exist. Try the <a class="link" href="/">home page</a>, the <a class="link" href="/docs/">docs</a> or the <a class="link" href="/guides/">MCP guides</a>.</p>
   </main>
+  <SiteFooter />
 </body>
 </html>

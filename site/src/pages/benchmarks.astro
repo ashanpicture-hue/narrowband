@@ -1,5 +1,6 @@
 ---
-import "../styles/fonts.css";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import "../styles/global.css";
 import Analytics from "../components/Analytics.astro";
 import ConsentBanner from "../components/ConsentBanner.astro";
@@ -46,15 +47,7 @@ const fmtN = (n: number) => n.toLocaleString("en-US");
   <Analytics />
 </head>
 <body>
-  <header class="panel" style="padding-bottom: 1rem;">
-    <nav style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:center;">
-      <a class="link" href="/">Home</a>
-      <a class="link" href="/docs/">Docs</a>
-      <a class="link" href="/benchmarks/">Benchmarks</a>
-      <a class="link" href="/security/">Security</a>
-      <a class="link" href="/guides/">Guides</a>
-    </nav>
-  </header>
+  <SiteHeader />
 
   <main class="panel">
     <h1>Measured MCP Token Benchmarks</h1>
@@ -105,6 +98,7 @@ npx @narrowband/proxy audit ~/.cursor/mcp.json`}</code></pre>
       Read the <a href="/docs/">CLI &amp; Config Reference</a> to tune per-tool budgets, or review our <a href="/security/">Security &amp; Privacy Architecture</a>.
     </p>
   </main>
+  <SiteFooter />
   <ConsentBanner />
 </body>
 </html>

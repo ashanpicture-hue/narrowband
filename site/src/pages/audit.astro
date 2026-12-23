@@ -78,7 +78,7 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
     <form id="audit" action="mailto:hello@narrowband.us.ci?subject=Narrowband%20Audit" method="post" enctype="text/plain" data-endpoint={endpoint} data-pay-audit={payAudit} data-pay-setup={paySetup}>
       <div class="ob-progress">
         <p id="where" aria-live="polite">Step 1 of 4</p>
-        <div class="meter"><i id="bar" style="width:25%"></i></div>
+        <div class="meter"><i id="bar" style="transform:scaleX(.25)"></i></div>
       </div>
 
       <div class="ob-steps">
@@ -196,10 +196,11 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
     function show(i: number, focus = true) {
       // never land on a step whose earlier questions are unanswered
       for (let k = 0; k < i; k++) if (problem(k)) { i = k; break; }
-      step = i;
       steps.forEach((s, k) => (s.hidden = k !== i));
       $("where").textContent = `Step ${i + 1} of ${steps.length}`;
-      $("bar").style.width = `${((i + 1) / steps.length) * 100}%`;
+      $("bar").style.transform = `scaleX(${(i + 1) / steps.length})`;
+      form.dataset.dir = i < step ? "back" : "forward";
+      step = i;
       $("back").style.visibility = i ? "visible" : "hidden";
       $("next").textContent = i === steps.length - 1 ? "Request audit" : "Continue";
       $("error").textContent = "";

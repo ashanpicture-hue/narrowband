@@ -1,5 +1,6 @@
 ---
-import "../styles/fonts.css";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import "../styles/global.css";
 import Analytics from "../components/Analytics.astro";
 import ConsentBanner from "../components/ConsentBanner.astro";
@@ -17,15 +18,7 @@ import ConsentBanner from "../components/ConsentBanner.astro";
   <Analytics />
 </head>
 <body>
-  <header class="panel" style="padding-bottom: 1rem;">
-    <nav style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:center;">
-      <a class="link" href="/">Home</a>
-      <a class="link" href="/docs/">Docs</a>
-      <a class="link" href="/benchmarks/">Benchmarks</a>
-      <a class="link" href="/security/">Security</a>
-      <a class="link" href="/privacy/">Privacy</a>
-    </nav>
-  </header>
+  <SiteHeader />
 
   <main class="panel">
     <h1>Terms of Use</h1>
@@ -62,6 +55,7 @@ import ConsentBanner from "../components/ConsentBanner.astro";
       Questions about these terms may be sent to <a href="mailto:hello@narrowband.us.ci">hello@narrowband.us.ci</a>.
     </p>
   </main>
+  <SiteFooter />
   <ConsentBanner />
 </body>
 </html>
