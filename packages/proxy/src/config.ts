@@ -32,6 +32,7 @@ const ServerConfigSchema = z.object({
   bound: z.boolean().optional(),
   boundExclude: z.array(z.string()).optional(),
   keepOutputSchema: z.boolean().optional(),
+  lazy: z.boolean().optional(),
   tools: z.record(z.string(), ToolBudgetSchema).optional(),
 });
 
@@ -42,6 +43,7 @@ const DefaultsSchema = z.object({
   bound: z.boolean().default(true),
   boundExclude: z.array(z.string()).default([...DEFAULT_BOUND_EXCLUDE]),
   keepOutputSchema: z.boolean().default(false),
+  lazy: z.boolean().default(false),
 });
 
 export const NarrowbandConfigSchema = z.object({
@@ -62,6 +64,8 @@ export interface ResolvedServerConfig {
   bound: boolean;
   boundExclude: string[];
   keepOutputSchema: boolean;
+  /** Load tool definitions on demand instead of listing all of them. */
+  lazy: boolean;
   allow?: string[];
   deny?: string[];
   tools: Record<string, ToolBudgetConfig>;
@@ -127,6 +131,7 @@ export function resolveServerConfig(
     descMaxChars?: number;
     slim?: boolean;
     bound?: boolean;
+    lazy?: boolean;
     profile?: string;
   }
 ): ResolvedServerConfig {
@@ -163,6 +168,7 @@ export function resolveServerConfig(
       profileServer.keepOutputSchema ??
       baseServer.keepOutputSchema ??
       config.defaults.keepOutputSchema,
+    lazy: overrides?.lazy ?? profileServer.lazy ?? baseServer.lazy ?? config.defaults.lazy,
     allow: profileServer.allow ?? baseServer.allow,
     deny: profileServer.deny ?? baseServer.deny,
     tools: {

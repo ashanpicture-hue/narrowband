@@ -1,19 +1,19 @@
 # Narrowband
 
-> A drop-in stdio MCP proxy that slims tool definitions and bounds oversized responses so AI agents spend tokens on the task, not the tooling.
+> An open-source MCP proxy that slims tool definitions, loads tools on demand and caps oversized responses, plus paid token audits for teams.
 
 ## Pages
 
-- [Home](https://narrowband.us.ci/): Interactive MCP token calculator, before/after config, and pricing (Free MIT & $49/mo Pro).
-- [CLI & Configuration Reference](https://narrowband.us.ci/docs/): Commands (`narrowband`, `wrap`, `report`, `audit`), flags, and `narrowband.json` schema.
-- [Measured Benchmarks](https://narrowband.us.ci/benchmarks/): Reproducible `cl100k_base` token measurements across real MCP servers (70–90% overhead reduction).
-- [MCP Token Audit](https://narrowband.us.ci/audit/): One-time $99 audit of your MCP server setup for B2B AI teams.
-- [Security & Privacy](https://narrowband.us.ci/security/): Local-only stdio execution, denied-tool interception, and preserved MCP safety annotations.
+- [Home](https://narrowband.us.ci/): What it does, measured numbers and pricing.
+- [CLI & Configuration Reference](https://narrowband.us.ci/docs/): Commands, flags and the `narrowband.json` schema.
+- [Measured Benchmarks](https://narrowband.us.ci/benchmarks/): Reproducible `cl100k_base` measurements: 31% fewer tool-definition tokens from slimming, 97% fewer upfront with on-demand loading (69 tools, 5 servers).
+- [MCP Token Audit](https://narrowband.us.ci/audit/): $99 audit, or $299 audit and setup.
+- [Sample audit report](https://narrowband.us.ci/sample-report.html)
+- [Security & Privacy](https://narrowband.us.ci/security/): What runs where, and what on-demand loading changes.
 
 ## Key Facts
 
 - Package: `@narrowband/proxy` (MIT)
 - CLI: `npx @narrowband/proxy -- <your-mcp-server-command>`
-- Supported Clients: Claude Code, Cursor, Claude Desktop, Windsurf, n8n
-- Explainer Video: https://narrowband.us.ci/narrowband-explainer.mp4 (28s overview of MCP token overhead reduction)
+- Servers: local (stdio) and remote (Streamable HTTP with header authentication)
 - Contact: hello@narrowband.us.ci

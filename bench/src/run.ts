@@ -4,6 +4,7 @@ import {
   NarrowbandConfigSchema,
   countJsonTokens,
   measureServer,
+  metaTools,
   resolveServerConfig,
   slimToolsList,
 } from "@narrowband/proxy";
@@ -21,6 +22,7 @@ interface BenchRow {
   before: number;
   after: number;
   savedPct: number;
+  lazy: number;
 }
 
 const root = resolve(import.meta.dirname, "..");
@@ -66,6 +68,7 @@ async function main(): Promise<void> {
         before: m.before,
         after: m.after,
         savedPct: m.before > 0 ? Math.round(((m.before - m.after) / m.before) * 100) : 0,
+        lazy: m.lazy,
       });
     } catch (err) {
       skipped.push(`${target.name}: ${err instanceof Error ? err.message : String(err)}`);
@@ -85,6 +88,7 @@ async function main(): Promise<void> {
       before,
       after,
       savedPct: before > 0 ? Math.round(((before - after) / before) * 100) : 0,
+      lazy: countJsonTokens({ tools: metaTools(slimmed.result.tools as Record<string, unknown>[]) }),
     });
   }
 
@@ -108,17 +112,23 @@ async function main(): Promise<void> {
   ];
   process.stdout.write(lines.join("\n") + "\n");
 
+  const totalLazy = rows.reduce((s, r) => s + r.lazy, 0);
+  const lazyPct = (lazy: number, before: number) => (before > 0 ? Math.round(((before - lazy) / before) * 100) : 0);
+
   const md = [
     "# Narrowband Benchmark Results",
     "",
     "Measured with `cl100k_base` (approx. tokens) on the default configuration.",
     "",
-    "| server | source | tools | before | after | saved |",
-    "|---|---|---:|---:|---:|---:|",
+    "`--lazy` is on-demand loading: only `find_tools` and `call_tool` are listed up front.",
+    "Definitions looked up during a session use extra tokens on top of that figure.",
+    "",
+    "| server | source | tools | before | slimmed | saved | --lazy | saved |",
+    "|---|---|---:|---:|---:|---:|---:|---:|",
     ...rows.map(
-      (r) => `| ${r.server} | ${r.source} | ${r.tools} | ${fmt(r.before)} | ${fmt(r.after)} | ${r.savedPct}% |`
+      (r) => `| ${r.server} | ${r.source} | ${r.tools} | ${fmt(r.before)} | ${fmt(r.after)} | ${r.savedPct}% | ${fmt(r.lazy)} | ${lazyPct(r.lazy, r.before)}% |`
     ),
-    `| **total** | | **${totalTools}** | **${fmt(totalBefore)}** | **${fmt(totalAfter)}** | **${totalSaved}%** |`,
+    `| **total** | | **${totalTools}** | **${fmt(totalBefore)}** | **${fmt(totalAfter)}** | **${totalSaved}%** | **${fmt(totalLazy)}** | **${lazyPct(totalLazy, totalBefore)}%** |`,
     "",
   ];
   if (skipped.length > 0) {

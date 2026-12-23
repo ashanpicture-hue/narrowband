@@ -1,0 +1,15 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.ashanpicture-hue/narrowband",
+  "description": "Cut MCP token usage: slims tool definitions, loads tools on demand and caps big responses.",
+  "repository": { "url": "https://github.com/ashanpicture-hue/narrowband", "source": "github" },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@narrowband/proxy",
+      "version": "0.2.0",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

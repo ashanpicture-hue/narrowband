@@ -3,69 +3,39 @@ import { resolve } from "node:path";
 
 export interface BenchRow {
   server: string;
-  tools: string;
-  before: string;
-  after: string;
+  tools: number;
+  before: number;
+  slimmed: number;
   saved: string;
-  isTotal?: boolean;
+  lazy: number;
+  lazySaved: string;
+  isTotal: boolean;
 }
 
-export function loadBenchResults(): { rows: BenchRow[]; isPlaceholder: boolean } {
+/** Reads bench/results.md so the site can only ever show measured numbers. */
+export function loadBenchResults(): { rows: BenchRow[]; total: BenchRow; servers: BenchRow[] } {
   const resultsPath = resolve(process.cwd(), "../bench/results.md");
-  if (!existsSync(resultsPath)) {
-    return {
-      isPlaceholder: true,
-      rows: [
-        {
-          server: "placeholder (run pnpm bench)",
-          tools: "—",
-          before: "—",
-          after: "—",
-          saved: "—",
-          isTotal: true,
-        },
-      ],
-    };
-  }
+  if (!existsSync(resultsPath)) throw new Error("bench/results.md is missing: run pnpm bench first.");
 
-  const content = readFileSync(resultsPath, "utf8");
-  const lines = content.split(/\r?\n/);
+  const num = (s: string): number => Number(s.replace(/,/g, ""));
   const rows: BenchRow[] = [];
-
-  for (const line of lines) {
-    if (!line.startsWith("|")) continue;
-    if (line.includes("| server |") || line.includes("|---|")) continue;
-    const cells = line
-      .split("|")
-      .slice(1, -1)
-      .map((c) => c.trim().replace(/\*\*/g, ""));
-    if (cells.length >= 5) {
-      rows.push({
-        server: cells[0],
-        tools: cells[1],
-        before: cells[2],
-        after: cells[3],
-        saved: cells[4],
-        isTotal: cells[0].toLowerCase() === "total",
-      });
-    }
+  for (const line of readFileSync(resultsPath, "utf8").split(/\r?\n/)) {
+    if (!line.startsWith("|") || line.startsWith("| server |") || line.startsWith("|---")) continue;
+    const c = line.split("|").slice(1, -1).map((x) => x.trim().replace(/\*\*/g, ""));
+    if (c.length < 8) continue;
+    rows.push({
+      server: c[0],
+      tools: num(c[2]),
+      before: num(c[3]),
+      slimmed: num(c[4]),
+      saved: c[5],
+      lazy: num(c[6]),
+      lazySaved: c[7],
+      isTotal: c[0].toLowerCase() === "total",
+    });
   }
 
-  if (rows.length === 0) {
-    return {
-      isPlaceholder: true,
-      rows: [
-        {
-          server: "placeholder (run pnpm bench)",
-          tools: "—",
-          before: "—",
-          after: "—",
-          saved: "—",
-          isTotal: true,
-        },
-      ],
-    };
-  }
-
-  return { rows, isPlaceholder: false };
+  const total = rows.find((r) => r.isTotal);
+  if (!total) throw new Error("bench/results.md has no total row: run pnpm bench again.");
+  return { rows, total, servers: rows.filter((r) => !r.isTotal) };
 }

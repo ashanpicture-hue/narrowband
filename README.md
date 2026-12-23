@@ -1,10 +1,12 @@
 # Narrowband
 
-![Narrowband](https://raw.githubusercontent.com/ashanpicture-hue/narrowband/blob/main/narrowband.jfif)
+![Narrowband](https://raw.githubusercontent.com/ashanpicture-hue/narrowband/main/narrowband.jfif)
 
 **Only what the model needs.**
 
-A drop-in stdio MCP proxy (`@narrowband/proxy`) that slims `tools/list` schemas and bounds oversized `tools/call` responses so AI agents spend tokens on the task, not the tooling. No code changes, no telemetry.
+A drop-in MCP proxy (`@narrowband/proxy`) that slims tool definitions, loads tools on demand and caps oversized responses, so agents spend tokens on the task. No code changes, no telemetry.
+
+In our benchmark (69 tools, 5 servers): 31% fewer upfront tokens from slimming, 97% fewer with `--lazy`. [$99 audit for teams](https://narrowband.us.ci/audit/).
 
 ## Quick Start
 
@@ -95,7 +97,7 @@ In the n8n **MCP Client Tool** node (stdio transport), set **Command** to `npx` 
 ## Safety & Trust
 
 - **No shell execution:** Spawns child MCP servers directly (`shell: false`), never through `/bin/sh` or `cmd.exe`.
-- **No network calls & no telemetry:** 100% offline. Nothing phones home.
+- **No telemetry:** it only talks to the MCP servers you configure.
 - **Never truncates errors or media:** `isError: true` responses, `image` items, and `resource` items pass through untouched.
 - **Local logs only:** Optional usage logs (`narrowband report`) are written locally and never leave your machine.
 

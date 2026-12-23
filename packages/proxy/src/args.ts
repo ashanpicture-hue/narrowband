@@ -8,7 +8,10 @@ export interface ParsedProxyArgs {
   logPath?: string;
   profile?: string;
   quiet?: boolean;
+  lazy?: boolean;
   dryRun: boolean;
+  url?: string;
+  headers?: Record<string, string>;
   childCmd: string;
   childArgs: string[];
 }
@@ -20,9 +23,13 @@ const VALUE_FLAGS = new Set([
   "--desc-max-chars",
   "--log",
   "--profile",
+  "--url",
+  "--header",
+  "--header-env",
+  "--remote-type",
 ]);
 
-const BOOL_FLAGS = new Set(["--no-slim", "--no-bound", "--dry-run", "--quiet"]);
+const BOOL_FLAGS = new Set(["--no-slim", "--no-bound", "--dry-run", "--quiet", "--lazy"]);
 
 /**
  * Parses proxy CLI arguments, supporting both `-- <cmd> [args...]` and
@@ -56,7 +63,11 @@ export function parseProxyArgs(argv: string[]): ParsedProxyArgs {
     childParts = argv.slice(splitIdx);
   }
 
-  if (childParts.length === 0) {
+  const remote = opts.includes("--url");
+  if (remote && childParts.length > 0) {
+    throw new Error(`use either --url or a server command, not both (received args: ${JSON.stringify(argv)}).`);
+  }
+  if (!remote && childParts.length === 0) {
     throw new Error(
       `missing child command (received args: ${JSON.stringify(argv)}). Usage: narrowband [options] -- <command> [args...]`
     );
@@ -64,7 +75,8 @@ export function parseProxyArgs(argv: string[]): ParsedProxyArgs {
 
   const parsed: ParsedProxyArgs = {
     dryRun: false,
-    childCmd: childParts[0],
+
+    childCmd: childParts[0] ?? "",
     childArgs: childParts.slice(1),
   };
 
@@ -109,7 +121,30 @@ export function parseProxyArgs(argv: string[]): ParsedProxyArgs {
     } else if (flag === "--profile") {
       parsed.profile = takeValue(i, flag);
       i++;
-    } else if (flag === "--dry-run") parsed.dryRun = true;
+    } else if (flag === "--url") {
+      const raw = takeValue(i, flag);
+      i++;
+      if (!/^https?:\/\//i.test(raw)) throw new Error(`invalid --url "${raw}": expected http(s)://...`);
+      parsed.url = raw;
+    } else if (flag === "--header") {
+      const raw = takeValue(i, flag);
+      i++;
+      const colon = raw.indexOf(":");
+      if (colon < 1) throw new Error(`invalid --header: expected "Name: value".`);
+      (parsed.headers ??= {})[raw.slice(0, colon).trim()] = raw.slice(colon + 1).trim();
+    } else if (flag === "--header-env") {
+      // keeps secrets out of the process list and the args array
+      const raw = takeValue(i, flag);
+      i++;
+      const eq = raw.indexOf("=");
+      if (eq < 1) throw new Error(`invalid --header-env "${raw}": expected Name=ENV_VAR.`);
+      const value = process.env[raw.slice(eq + 1)];
+      if (value === undefined) throw new Error(`--header-env: environment variable ${raw.slice(eq + 1)} is not set.`);
+      (parsed.headers ??= {})[raw.slice(0, eq)] = value;
+    } else if (flag === "--remote-type") {
+      i++; // only used by "narrowband unwrap"
+    } else if (flag === "--lazy") parsed.lazy = true;
+    else if (flag === "--dry-run") parsed.dryRun = true;
     else {
       throw new Error(`unknown option "${flag}" (received args: ${JSON.stringify(argv)}). Run with --help for usage.`);
     }

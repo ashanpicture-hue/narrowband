@@ -15,6 +15,7 @@ import {
   summarizeAudit,
   type AuditRow,
 } from "./audit.js";
+import { renderReport } from "./report.js";
 import { findServerMaps, parseJsonLoose, unwrapServers, wrapServers, type McpServerEntry } from "./wrap.js";
 
 const { version: VERSION } = createRequire(import.meta.url)("../package.json") as { version: string };
@@ -26,8 +27,10 @@ function printHelp(): void {
   process.stderr.write(`narrowband ${VERSION}
 
 Usage:
-  narrowband [options] -- <command> [args...]       Run as stdio MCP proxy
-  narrowband wrap <mcp.json> [--out file] [--dry-run]   Route every stdio server in a client config through narrowband
+  narrowband [options] -- <command> [args...]       Run in front of a local (stdio) server
+  narrowband [options] --url <https://...>          Run in front of a remote (Streamable HTTP) server
+  narrowband wrap <mcp.json> [--remote] [--lazy] [--out file] [--dry-run]
+                                                     Route the servers in a client config through narrowband
   narrowband unwrap <mcp.json> [--out file] [--dry-run] Undo wrap
   narrowband audit <mcp.json> [options]              Measure the upfront token tax per server
   narrowband report [--since 7d] [--price 3.00] [--turns 50] [--json] [--include-dry-run]
@@ -38,6 +41,9 @@ Proxy options:
   --config <path>              Path to narrowband.json
   --max-response-tokens <n>    Token budget for tools/call results (default: 2000)
   --desc-max-chars <n>         Max tool description chars (default: 160)
+  --lazy                       Load tools on demand: the model sees find_tools and call_tool
+  --header "Name: value"       Header for --url (repeatable)
+  --header-env Name=ENV_VAR    Header for --url, read from the environment (repeatable)
   --no-slim                    Disable schema slimming
   --no-bound                   Disable response bounding
   --log <path>                 Savings log path
@@ -50,13 +56,18 @@ Audit options:
   --timeout <seconds>          Per-server timeout (default: 30)
   --suggest                    Show the heaviest tools and print a draft narrowband.json
   --share                      Print a shareable one-paragraph summary
+  --report <file.html|.md>     Write a full report with costs and recommendations
+  --price <usd>                Input price per million tokens for the report (default: 3)
+  --turns <n>                  Model turns per day for the report (default: 50)
+  --prepared-for <name>        Client name on the report
+  --prepared-by <name>         Your name on the report
   --json                       Machine-readable output
 
 Other:
   -v, --version                Print version
   -h, --help                   Show this help
 
-narrowband never makes network calls of its own and sends no telemetry.
+narrowband only talks to the MCP servers you point it at, and sends no telemetry.
 `);
 }
 
@@ -100,7 +111,10 @@ function deriveServerName(command: string, args: string[]): string {
 function runWrap(args: string[], mode: "wrap" | "unwrap"): number {
   let f;
   try {
-    f = parseFlags(args, { value: ["--out"], bool: ["--dry-run"] });
+    f = parseFlags(args, {
+      value: ["--out"],
+      bool: mode === "wrap" ? ["--dry-run", "--remote", "--lazy"] : ["--dry-run"],
+    });
   } catch (err) {
     process.stderr.write(`narrowband ${mode}: ${errMsg(err)}\n`);
     return 1;
@@ -129,7 +143,7 @@ function runWrap(args: string[], mode: "wrap" | "unwrap"): number {
   const changed: string[] = [];
   for (const map of maps) {
     if (mode === "wrap") {
-      const r = wrapServers(map, VERSION);
+      const r = wrapServers(map, VERSION, { remote: f.flags.has("--remote"), lazy: f.flags.has("--lazy") });
       changed.push(...r.wrapped);
       for (const n of r.already) process.stderr.write(`narrowband wrap: "${n}" is already wrapped.\n`);
       for (const s of r.skipped) process.stderr.write(`narrowband wrap: skipping "${s.name}" (${s.reason}).\n`);
@@ -208,7 +222,7 @@ async function runAudit(args: string[]): Promise<number> {
   let f;
   try {
     f = parseFlags(args, {
-      value: ["--config", "--timeout"],
+      value: ["--config", "--timeout", "--report", "--price", "--turns", "--prepared-for", "--prepared-by"],
       bool: ["--json", "--share", "--suggest"],
     });
   } catch (err) {
@@ -227,6 +241,13 @@ async function runAudit(args: string[]): Promise<number> {
     return 1;
   }
 
+  const price = Number(f.values["--price"] ?? 3);
+  const turns = Number(f.values["--turns"] ?? 50);
+  if (!Number.isFinite(price) || price < 0 || !Number.isFinite(turns) || turns <= 0) {
+    process.stderr.write("narrowband audit: --price must be 0 or more and --turns more than 0.\n");
+    return 1;
+  }
+
   let rootConfig;
   let parsed;
   try {
@@ -239,6 +260,7 @@ async function runAudit(args: string[]): Promise<number> {
 
   const entries: [string, McpServerEntry][] = [];
   for (const map of findServerMaps(parsed.value)) {
+    unwrapServers(map); // in memory only: measure the servers themselves, not an earlier wrap
     for (const [name, srv] of Object.entries(map)) {
       if (srv !== null && typeof srv === "object") entries.push([name, srv]);
     }
@@ -251,18 +273,21 @@ async function runAudit(args: string[]): Promise<number> {
   const asJson = f.flags.has("--json");
   process.stderr.write("narrowband audit will START these servers (only run on a config you trust):\n");
   for (const [n, s] of entries) {
-    process.stderr.write(`  ${n}: ${s.command ?? "(no command)"} ${(s.args ?? []).join(" ")}\n`);
+    process.stderr.write(`  ${n}: ${s.command ?? s.url ?? "(no command)"} ${(s.args ?? []).join(" ")}\n`);
   }
 
   const rows: AuditRow[] = [];
   for (const [name, srv] of entries) {
-    if (typeof srv.command !== "string" || !srv.command) {
-      rows.push({ name, status: "skipped", note: "remote/url server, not measurable over stdio" });
+    const url = !srv.command && typeof srv.url === "string" && srv.type !== "sse" ? srv.url : undefined;
+    if (!url && (typeof srv.command !== "string" || !srv.command)) {
+      rows.push({ name, status: "skipped", note: "no command, or a legacy SSE server" });
       continue;
     }
     process.stderr.write(`  measuring ${name} ...\n`);
     try {
-      const m = await measureServer(name, srv.command, Array.isArray(srv.args) ? srv.args : [], {
+      const m = await measureServer(name, srv.command ?? "", Array.isArray(srv.args) ? srv.args : [], {
+        url,
+        headers: srv.headers as Record<string, string> | undefined,
         env: srv.env,
         timeoutMs: Math.round(timeoutSec * 1000),
         config: resolveServerConfig(rootConfig, name),
@@ -275,6 +300,7 @@ async function runAudit(args: string[]): Promise<number> {
         kept: m.kept,
         before: m.before,
         after: m.after,
+        lazy: m.lazy,
         heaviest: m.heaviest,
       });
     } catch (err) {
@@ -283,6 +309,31 @@ async function runAudit(args: string[]): Promise<number> {
   }
 
   const s = summarizeAudit(rows);
+
+  const reportPath = f.values["--report"];
+  if (reportPath) {
+    if (s.okCount === 0) {
+      process.stderr.write("narrowband audit: nothing was measured, so no report was written.\n");
+    } else {
+      try {
+        writeFileSync(
+          resolve(reportPath),
+          renderReport(rows, {
+            price,
+            turns,
+            preparedFor: f.values["--prepared-for"],
+            preparedBy: f.values["--prepared-by"],
+            date: new Date().toISOString().slice(0, 10),
+            format: /\.(md|markdown)$/i.test(reportPath) ? "md" : "html",
+          })
+        );
+        process.stderr.write(`Report written to ${resolve(reportPath)}\n`);
+      } catch (err) {
+        process.stderr.write(`narrowband audit: cannot write ${reportPath}: ${errMsg(err)}\n`);
+        return 1;
+      }
+    }
+  }
 
   if (asJson) {
     process.stdout.write(
@@ -301,6 +352,11 @@ async function runAudit(args: string[]): Promise<number> {
       `~${s.totalAfter.toLocaleString("en-US")} with narrowband.`
   );
 
+  const lazyTotal = rows.reduce((n, r) => n + (r.status === "ok" ? (r.lazy ?? 0) : 0), 0);
+  if (s.okCount > 0 && lazyTotal < s.totalAfter) {
+    out.push(`With on-demand loading (--lazy): ~${lazyTotal.toLocaleString("en-US")} upfront.`);
+  }
+
   if (f.flags.has("--suggest")) {
     out.push("", formatHeaviest(rows), "");
     const draft = buildSuggestedConfig(rows);
@@ -318,7 +374,11 @@ async function runAudit(args: string[]): Promise<number> {
     out.push("", formatShare(s.totalBefore, s.totalAfter, s.okCount, SITE_URL));
   }
 
-  out.push("", `Want this tuned for your stack? ${SITE_URL}/audit?utm_source=cli&utm_medium=audit-footer`);
+  out.push(
+    "",
+    `Want it set up and tuned for your team? $99 audit:`,
+    `${SITE_URL}/audit?utm_source=cli&utm_medium=audit-footer`
+  );
   process.stdout.write(out.join("\n") + "\n");
   return s.okCount > 0 ? 0 : 1;
 }
@@ -339,6 +399,9 @@ async function runProxy(argv: string[]): Promise<number> {
     descMaxChars,
     slim,
     bound,
+    lazy,
+    url,
+    headers,
     logPath,
     profile,
     quiet,
@@ -347,7 +410,7 @@ async function runProxy(argv: string[]): Promise<number> {
     childArgs,
   } = parsed;
 
-  const serverName = name ?? deriveServerName(childCmd, childArgs);
+  const serverName = name ?? (url ? new URL(url).hostname : deriveServerName(childCmd, childArgs));
   let rootConfig;
   try {
     rootConfig = loadConfig(configPath);
@@ -360,6 +423,7 @@ async function runProxy(argv: string[]): Promise<number> {
     descMaxChars,
     slim,
     bound,
+    lazy,
     profile,
   });
 
@@ -367,6 +431,8 @@ async function runProxy(argv: string[]): Promise<number> {
     serverName,
     command: childCmd,
     args: childArgs,
+    url,
+    headers,
     config: resolvedConfig,
     logPath,
     dryRun,

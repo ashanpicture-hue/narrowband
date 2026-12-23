@@ -43,7 +43,7 @@ Everything after `--` is the original server command. Environment variables pass
 narrowband [options] -- <command> [args...]     run as proxy (stdio)
 narrowband wrap <mcp.json> [--out file]          rewrite a client config to route every server through narrowband
 narrowband report [--since 7d]                   print savings from the local log
-narrowband audit <mcp.json>                      (Pro) spawn each server, measure, write audit.md
+narrowband audit <mcp.json>                      measure each server, optionally write a report
 ```
 
 Proxy options:
@@ -76,7 +76,7 @@ client  <--stdio-->  narrowband  <--stdio-->  child MCP server
 - On child exit, exit with the same code. On our stdin close, close the child's stdin and wait up to 5s before killing it.
 - If any transform throws, log to stderr, forward the original message.
 
-v1 is stdio only. Streamable HTTP/SSE support comes later, through the SDK's transports.
+Upstreams are stdio or Streamable HTTP (`upstream.ts`); on-demand loading is in `lazy.ts`.
 
 ## Schema slimming (`slim.ts`)
 
@@ -150,7 +150,7 @@ The appended note must tell the model what was cut and how to get the rest, so i
 
 Validate with zod. On invalid config, print the exact path and problem to stderr and exit 1 before spawning the child.
 
-Profiles are Pro: `--profile review` applies the named override set.
+`--profile review` applies the named override set.
 
 ## Savings log (`log.ts`)
 
@@ -162,12 +162,6 @@ One JSON object per line in `savings.jsonl`:
 ```
 
 `narrowband report` groups by server and tool, shows total before/after, percent saved, and an estimated dollar figure using a per-million-token price the user can set (`--price 3.00`, default 3.00 USD input).
-
-## License check (`license.ts`)
-
-- Pro features read `NARROWBAND_LICENSE_KEY` env var or `license` in config.
-- Validate against the payment provider's license API (Lemon Squeezy has a free one) at most once per 24h; cache the result in `~/.narrowband/license.json`.
-- Timeout 3s. On network failure, trust the cached result for 14 days. Never block free features.
 
 ## Tests
 

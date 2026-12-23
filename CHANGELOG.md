@@ -66,3 +66,20 @@
 
 ### Removed
 - Unreleased Pro hooks (`license.ts`, `pro.ts`, `--pro`, `audit --optimize`).
+
+## 0.2.0
+
+### Added
+- On-demand tool loading (`--lazy` / `"lazy": true`): only `find_tools` and `call_tool` are listed.
+- Remote Streamable HTTP servers (`--url`, `--header`, `--header-env`), `wrap --remote`, and remote audits.
+- `audit --report` (HTML or Markdown) with monthly cost, heaviest tools and recommendations.
+- MCP Registry metadata (`server.json`, `mcpName`); releases update the registry and GitHub.
+
+### Fixed
+- `audit` measures the underlying servers when the config is already wrapped.
+- Server-initiated requests are no longer mistaken for responses when ids collide.
+- Broken README image.
+
+### Removed
+- Leftover license files that 0.1.4 still shipped.
+

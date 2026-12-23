@@ -1,18 +1,19 @@
-import { spawnChild } from "./spawn.js";
 export { spawnChild } from "./spawn.js";
 import { createInterface } from "node:readline";
-import type { ChildProcess } from "node:child_process";
+import { connectUpstream, type Upstream, type UpstreamTarget } from "./upstream.js";
+import { CALL_TOOL, FIND_TOOL, findToolsResult, metaTools, unpackCall, type Tool } from "./lazy.js";
 import type { ResolvedServerConfig } from "./config.js";
 import { isToolAllowed, slimToolsList } from "./slim.js";
 import { boundToolResult } from "./bound.js";
-import { estimateJsonTokens } from "./tokens.js";
-import { appendSavingsLog } from "./log.js";
+import { countJsonTokens, estimateJsonTokens } from "./tokens.js";
+import { appendSavingsLog, type SavingsLogEntry } from "./log.js";
 
 export { NarrowbandConfigSchema, resolveServerConfig } from "./config.js";
 export { countJsonTokens, countTokens } from "./tokens.js";
 export { slimToolsList, isToolAllowed } from "./slim.js";
 export { boundToolResult } from "./bound.js";
 export { measureServer } from "./audit.js";
+export { metaTools } from "./lazy.js";
 
 const MAX_PENDING = 1000;
 
@@ -32,8 +33,12 @@ interface JsonRpcMessage {
 
 export interface ProxyOptions {
   serverName: string;
-  command: string;
-  args: string[];
+  /** Local server: the command to spawn. */
+  command?: string;
+  args?: string[];
+  /** Remote server: a Streamable HTTP endpoint, used instead of `command`. */
+  url?: string;
+  headers?: Record<string, string>;
   config: ResolvedServerConfig;
   logPath?: string;
   dryRun?: boolean;
@@ -44,63 +49,36 @@ export interface ProxyOptions {
 }
 
 /**
- * Spawns the child MCP server and pipes JSON-RPC messages both ways over stdio.
+ * Connects to the upstream MCP server and pipes JSON-RPC messages both ways.
  */
 export class NarrowbandProxy {
-  private child: ChildProcess | null = null;
+  private upstream: Upstream | null = null;
   private pending = new Map<string | number, PendingRequest>();
+  private internal = new Map<string, (msg: JsonRpcMessage) => void>();
+  private internalSeq = 0;
   private bannerShown = false;
+  /** Every allowed tool, slimmed. Only kept when on-demand loading is on. */
+  private catalog: Tool[] | null = null;
 
   constructor(private readonly options: ProxyOptions) {}
 
   start(): Promise<number> {
     return new Promise((resolve) => {
-      const child = spawnChild(this.options.command, this.options.args, {
-        stdio: ["pipe", "pipe", "pipe"],
-        env: process.env,
-      });
-      this.child = child;
-
-      child.stdin?.on("error", () => { /* EPIPE: child already exited */ });
-
-      child.stderr?.on("data", (chunk: Buffer) => {
-        process.stderr.write(chunk);
-      });
-
-      const childRl = createInterface({ input: child.stdout!, crlfDelay: Infinity });
-      let childRlClosed = false;
-      childRl.once("close", () => { childRlClosed = true; });
-      childRl.on("line", (line) => {
-        if (!line.trim()) return;
-        this.handleChildLine(line);
-      });
+      const { url, headers, command, args } = this.options;
+      const target: UpstreamTarget = url ? { url, headers } : { command: command ?? "", args: args ?? [] };
+      this.upstream = connectUpstream(
+        target,
+        { onLine: (line) => this.handleChildLine(line), onClose: resolve },
+        { forwardStderr: true }
+      );
 
       const clientRl = createInterface({ input: process.stdin, crlfDelay: Infinity });
       clientRl.on("line", (line) => {
-        if (!line.trim()) return;
-        this.handleClientLine(line);
+        if (line.trim()) this.handleClientLine(line);
       });
-
-      process.stdin.on("end", () => {
-        this.shutdownGracefully();
-      });
-
-      child.on("error", (err) => {
-        process.stderr.write(
-          `narrowband: failed to spawn "${this.options.command}": ${err.message}\n`
-        );
-        resolve(1);
-      });
-
-      child.on("exit", (code) => {
-        // Let any buffered stdout lines drain before reporting the exit code.
-        const done = () => resolve(code ?? 0);
-        if (childRlClosed) {
-          done();
-          return;
-        }
-        childRl.once("close", done);
-        setTimeout(done, 1000).unref();
+      // readline "close" also covers input that ends without a trailing newline
+      clientRl.on("close", () => {
+        setImmediate(() => this.upstream?.end());
       });
     });
   }
@@ -156,19 +134,30 @@ export class NarrowbandProxy {
       return;
     }
 
+    if (this.lazy && msg.method === "tools/call" && msg.id !== undefined && msg.id !== null) {
+      if (msg.params?.name === FIND_TOOL) {
+        void this.answerFind(msg);
+        return;
+      }
+      if (msg.params?.name === CALL_TOOL) {
+        const call = unpackCall(msg.params.arguments);
+        if (!call) {
+          this.replyError(msg.id, `${CALL_TOOL} needs {"name": "<tool>", "arguments": {...}}.`);
+          return;
+        }
+        msg.params = { ...msg.params, name: call.name, arguments: call.arguments };
+        line = JSON.stringify(msg);
+      }
+    }
+
     if (msg.method === "tools/call" && msg.params && typeof msg.params.name === "string") {
       const toolName = msg.params.name;
       if (!isToolAllowed(toolName, this.options.config)) {
         if (msg.id !== undefined && msg.id !== null) {
-          const errResp = {
-            jsonrpc: "2.0",
-            id: msg.id,
-            error: {
-              code: -32602,
-              message: `Tool "${toolName}" is disabled by narrowband config for server "${this.options.serverName}".`,
-            },
-          };
-          process.stdout.write(JSON.stringify(errResp) + "\n");
+          this.replyError(
+            msg.id,
+            `Tool "${toolName}" is disabled by narrowband config for server "${this.options.serverName}".`
+          );
         }
         return;
       }
@@ -185,6 +174,82 @@ export class NarrowbandProxy {
     this.writeToChild(line);
   }
 
+  private get lazy(): boolean {
+    return this.options.config.lazy && !this.options.dryRun;
+  }
+
+  private reply(body: Record<string, unknown>): void {
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...body }) + "\n");
+  }
+
+  private replyError(id: string | number, message: string): void {
+    this.reply({ id, error: { code: -32602, message } });
+  }
+
+  private request(method: string, params: Record<string, unknown>): Promise<JsonRpcMessage> {
+    return new Promise((resolve) => {
+      const id = `narrowband-${++this.internalSeq}`;
+      this.internal.set(id, resolve);
+      this.writeToChild(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
+    });
+  }
+
+  /** Follows nextCursor so on-demand loading knows about every tool. */
+  private async collectTools(first?: Record<string, unknown>): Promise<Tool[]> {
+    let page = first ?? (await this.request("tools/list", {})).result;
+    const tools: Tool[] = [];
+    for (let i = 0; page && i < 100; i++) {
+      if (Array.isArray(page.tools)) tools.push(...(page.tools as Tool[]));
+      if (typeof page.nextCursor !== "string") break;
+      page = (await this.request("tools/list", { cursor: page.nextCursor })).result;
+    }
+    return tools;
+  }
+
+  private async answerFind(msg: JsonRpcMessage): Promise<void> {
+    try {
+      this.catalog ??= slimToolsList({ tools: await this.collectTools() }, this.options.config).result
+        .tools as Tool[];
+      const args = msg.params?.arguments as { query?: unknown } | undefined;
+      const result = findToolsResult(this.catalog, String(args?.query ?? ""));
+      // Looked-up definitions cost tokens too, so they count against the savings.
+      this.log({ method: "tools/call", tool: FIND_TOOL, before: 0, after: estimateJsonTokens(result) });
+      this.reply({ id: msg.id, result });
+    } catch (err) {
+      this.replyError(msg.id as string | number, err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  private async answerLazyList(msg: JsonRpcMessage): Promise<void> {
+    try {
+      const all = await this.collectTools(msg.result);
+      const full = { ...msg, result: { tools: all } };
+      const { result, totalTools, keptTools } = slimToolsList({ tools: all }, this.options.config);
+      this.catalog = result.tools as Tool[];
+      const listed = { jsonrpc: "2.0", id: msg.id, result: { tools: metaTools(this.catalog) } };
+      const before = estimateJsonTokens(full);
+      const after = countJsonTokens(listed);
+      this.log({ method: "tools/list", tool: null, before, after, items: totalTools, kept: keptTools });
+      this.printBanner(totalTools, keptTools, before, after, false);
+      process.stdout.write(JSON.stringify(listed) + "\n");
+    } catch (err) {
+      process.stderr.write(`narrowband: on-demand loading failed: ${err instanceof Error ? err.message : String(err)}\n`);
+      process.stdout.write(JSON.stringify(msg) + "\n");
+    }
+  }
+
+  private log(entry: Omit<SavingsLogEntry, "ts" | "server">): void {
+    appendSavingsLog(
+      {
+        ts: new Date().toISOString(),
+        server: this.options.serverName,
+        ...entry,
+        ...(this.options.dryRun ? { dryRun: true } : {}),
+      },
+      this.options.logPath
+    );
+  }
+
   private handleChildLine(line: string): void {
     let msg: JsonRpcMessage;
     try {
@@ -194,7 +259,19 @@ export class NarrowbandProxy {
       return;
     }
 
-    if (msg.id === undefined || msg.id === null || !msg.result || msg.error) {
+    if (msg.method === "notifications/tools/list_changed") this.catalog = null;
+
+    if (typeof msg.id === "string" && !msg.method) {
+      const waiter = this.internal.get(msg.id);
+      if (waiter) {
+        this.internal.delete(msg.id);
+        waiter(msg);
+        return;
+      }
+    }
+
+    // A server-initiated request reuses the id space; it is not a response.
+    if (msg.id === undefined || msg.id === null || msg.method || !msg.result || msg.error) {
       process.stdout.write(line + "\n");
       return;
     }
@@ -207,6 +284,10 @@ export class NarrowbandProxy {
     this.pending.delete(msg.id);
 
     if (req.method === "tools/list") {
+      if (this.lazy) {
+        void this.answerLazyList(msg);
+        return;
+      }
       try {
         const before = estimateJsonTokens(msg);
         const { result, totalTools, keptTools } = slimToolsList(
@@ -216,20 +297,7 @@ export class NarrowbandProxy {
         const transformed = { ...msg, result };
         const after = estimateJsonTokens(transformed);
 
-        appendSavingsLog(
-          {
-            ts: new Date().toISOString(),
-            server: this.options.serverName,
-            method: "tools/list",
-            tool: null,
-            before,
-            after,
-            items: totalTools,
-            kept: keptTools,
-            ...(this.options.dryRun ? { dryRun: true } : {}),
-          },
-          this.options.logPath
-        );
+        this.log({ method: "tools/list", tool: null, before, after, items: totalTools, kept: keptTools });
         this.printBanner(totalTools, keptTools, before, after, typeof msg.result.nextCursor === "string");
 
         process.stdout.write(
@@ -255,19 +323,7 @@ export class NarrowbandProxy {
         const transformed = { ...msg, result };
         const after = truncated ? estimateJsonTokens(transformed) : before;
 
-        appendSavingsLog(
-          {
-            ts: new Date().toISOString(),
-            server: this.options.serverName,
-            method: "tools/call",
-            tool: req.toolName,
-            before,
-            after,
-            truncated,
-            ...(this.options.dryRun ? { dryRun: true } : {}),
-          },
-          this.options.logPath
-        );
+        this.log({ method: "tools/call", tool: req.toolName, before, after, truncated });
 
         process.stdout.write(
           (this.options.dryRun || !truncated ? line : JSON.stringify(transformed)) + "\n"
@@ -285,26 +341,10 @@ export class NarrowbandProxy {
   }
 
   private writeToChild(line: string): void {
-    if (this.child?.stdin && !this.child.stdin.destroyed) {
-      this.child.stdin.write(line + "\n");
-    }
+    this.upstream?.send(line);
   }
 
   kill(): void {
-    this.child?.kill();
-  }
-
-  private shutdownGracefully(): void {
-    const child = this.child;
-    if (!child) return;
-    if (child.stdin && !child.stdin.destroyed) {
-      child.stdin.end();
-    }
-    const timer = setTimeout(() => {
-      if (!child.killed) {
-        child.kill("SIGKILL");
-      }
-    }, 5000);
-    timer.unref();
+    this.upstream?.kill();
   }
 }

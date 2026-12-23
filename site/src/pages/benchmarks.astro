@@ -5,7 +5,8 @@ import Analytics from "../components/Analytics.astro";
 import ConsentBanner from "../components/ConsentBanner.astro";
 import { loadBenchResults } from "../lib/bench";
 
-const { rows, isPlaceholder } = loadBenchResults();
+const { rows } = loadBenchResults();
+const fmtN = (n: number) => n.toLocaleString("en-US");
 ---
 <!doctype html>
 <html lang="en">
@@ -57,23 +58,27 @@ const { rows, isPlaceholder } = loadBenchResults();
       <strong>Narrowband</strong> measures token overhead using <code>js-tiktoken</code> (<code>cl100k_base</code>) on the exact JSON-RPC payload received by the client. Because <code>tools/list</code> definitions are resent on every turn, reducing upfront schema tokens compounds across an entire agent session.
     </p>
 
-    <h2>Latest Results {isPlaceholder ? "(Placeholder)" : ""}</h2>
+    <h2>Latest Results</h2>
     <table class="bench-table">
       <thead>
-        <tr><th>server</th><th>tools</th><th>before</th><th>after</th><th>saved</th></tr>
+        <tr><th>server</th><th>tools</th><th>before</th><th>slimmed</th><th>saved</th><th>--lazy</th><th>saved</th></tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr>
             <td>{row.isTotal ? <strong>{row.server}</strong> : row.server}</td>
             <td>{row.tools}</td>
-            <td>{row.before}</td>
-            <td>{row.after}</td>
+            <td>{fmtN(row.before)}</td>
+            <td>{fmtN(row.slimmed)}</td>
             <td class="bench-saved">{row.saved}</td>
+            <td>{fmtN(row.lazy)}</td>
+            <td class="bench-saved">{row.lazySaved}</td>
           </tr>
         ))}
       </tbody>
     </table>
+
+    <p><code>--lazy</code> figures are upfront only: each tool definition the model looks up during a task uses extra tokens. With prompt caching, the cost saving is smaller than the token saving.</p>
 
     <h2>How to Reproduce</h2>
     <pre><code>{`pnpm bench
@@ -82,7 +87,7 @@ npx @narrowband/proxy audit ~/.cursor/mcp.json`}</code></pre>
 
     <h2>Why MCP Token Overhead Compounds</h2>
     <p>
-      Most MCP clients inject the full <code>tools/list</code> catalog into the system prompt on <strong>every single turn</strong> of a conversation. A 5-server setup (GitHub, Slack, Linear, Postgres, Playwright) can burn ~45,000 tokens before you type a word—meaning a 10-turn session pays 450,000 input tokens just to keep tool definitions in context.
+      Most MCP clients inject the full <code>tools/list</code> catalog into the system prompt on <strong>every single turn</strong> of a conversation. The benchmark servers above cost over 27,000 tokens before you type a word, so a 10-turn session sends more than 270,000 input tokens of definitions. Some clients now load tools on demand themselves; there the saving is smaller.
     </p>
 
     <h2>Methodology</h2>

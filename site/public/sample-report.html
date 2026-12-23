@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP token audit for Example Team (sample)</title>
+<style>
+body{font:16px/1.55 system-ui,sans-serif;color:#0b0f1a;background:#fff;max-width:820px;margin:0 auto;padding:32px 20px}
+h1{font-size:1.9rem;margin:0 0 4px}h2{font-size:1.15rem;margin:36px 0 10px}
+.by{color:#555a66;margin:0 0 24px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #e2e0dc}
+th:nth-child(n+3),td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+li{margin:6px 0}.notes{color:#555a66;font-size:.875rem}
+@media print{body{padding:0}}
+</style>
+</head>
+<body>
+<h1>MCP token audit for Example Team (sample)</h1>
+<p class="by">Generated with Narrowband · 2026-12-23</p>
+<ul><li>4 servers measured, 44 tools.</li><li>20,787 approx. tokens of tool definitions are loaded before anyone types a prompt.</li><li>Cost assumption: 500 turns a day, 30 days, $3.00 per million input tokens.</li></ul>
+<h2>What it costs each month</h2><div class="scroll"><table><tr><th>Setup</th><th>Tokens per turn</th><th>Saved</th><th>Cost per month</th></tr><tr><td>Today</td><td>20,787</td><td>-</td><td>$935.42</td></tr><tr><td>Slimmed definitions</td><td>15,211</td><td>27%</td><td>$684.50</td></tr><tr><td>On-demand loading</td><td>679</td><td>97%</td><td>$30.56</td></tr></table></div>
+<h2>Per server</h2><div class="scroll"><table><tr><th>Server</th><th>Tools</th><th>Today</th><th>Slimmed</th><th>On demand</th></tr><tr><td>filesystem</td><td>18</td><td>4,886</td><td>2,358</td><td>190</td></tr><tr><td>memory</td><td>9</td><td>3,360</td><td>1,382</td><td>157</td></tr><tr><td>sequential-thinking</td><td>1</td><td>613</td><td>326</td><td>131</td></tr><tr><td>everything</td><td>16</td><td>11,928</td><td>11,145</td><td>201</td></tr></table></div>
+<h2>Heaviest tools</h2><div class="scroll"><table><tr><th>Server</th><th>Tool</th><th>Today</th><th>Slimmed</th></tr><tr><td>everything</td><td>get-header-params</td><td>898</td><td>749</td></tr><tr><td>everything</td><td>gzip-file-as-resource</td><td>873</td><td>775</td></tr><tr><td>everything</td><td>get-structured-content</td><td>782</td><td>688</td></tr><tr><td>everything</td><td>trigger-log-messages</td><td>759</td><td>690</td></tr><tr><td>everything</td><td>trigger-resource-update</td><td>757</td><td>686</td></tr><tr><td>sequential-thinking</td><td>sequentialthinking</td><td>610</td><td>323</td></tr><tr><td>memory</td><td>search_nodes</td><td>558</td><td>192</td></tr><tr><td>memory</td><td>read_graph</td><td>520</td><td>134</td></tr><tr><td>memory</td><td>open_nodes</td><td>499</td><td>151</td></tr><tr><td>filesystem</td><td>edit_file</td><td>488</td><td>229</td></tr></table></div>
+<h2>What to do</h2>
+<ul><li>everything: turn on on-demand loading (&quot;lazy&quot;: true). 11,928 → 201 tokens per turn. Individual tool approval rules stop applying, so review destructive tools first.</li><li>filesystem: turn on on-demand loading (&quot;lazy&quot;: true). 4,886 → 190 tokens per turn. Individual tool approval rules stop applying, so review destructive tools first.</li><li>memory: wrap with the default settings. 3,360 → 1,382 tokens per turn.</li><li>sequential-thinking: wrap with the default settings. 613 → 326 tokens per turn.</li><li>Review the heaviest tools below and deny any your team has not called recently.</li></ul>
+<h2>How to read these numbers</h2>
+<div class="notes"><ul><li>Token counts use cl100k_base, an approximation for Claude and Gemini.</li><li>Costs assume every turn pays the full input price. With prompt caching the real cost is lower, often much lower.</li><li>Some clients already load tool definitions on demand; for those, the saving is smaller than shown.</li><li>On-demand loading adds a lookup call, and the definitions it returns use tokens too.</li></ul></div>
+</body>
+</html>

@@ -10,13 +10,13 @@ import ConsentBanner from "../components/ConsentBanner.astro";
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Narrowband Security: Local-Only MCP Proxy Architecture</title>
-  <meta name="description" content="Narrowband runs 100% locally over stdio with zero data exfiltration, preserves MCP safety annotations, and enforces allow/deny tool policies." />
+  <meta name="description" content="Narrowband runs on your machine, only talks to the MCP servers you configure, preserves safety annotations and enforces allow/deny tool policies." />
   <link rel="canonical" href="https://narrowband.us.ci/security/" />
   <meta name="robots" content="index, follow" />
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://narrowband.us.ci/security/" />
   <meta property="og:title" content="Narrowband Security: Local-Only MCP Proxy Architecture" />
-  <meta property="og:description" content="Local-only stdio execution, allow/deny tool blocking, and preserved MCP safety hints." />
+  <meta property="og:description" content="Runs on your machine, allow/deny tool blocking, preserved MCP safety hints." />
   <meta name="twitter:card" content="summary" />
   <script type="application/ld+json" set:html={JSON.stringify({
     "@context": "https://schema.org",
@@ -51,24 +51,25 @@ import ConsentBanner from "../components/ConsentBanner.astro";
   <main class="panel">
     <h1>Local-Only Security &amp; Safety Guarantees</h1>
     <p>
-      <strong>Narrowband</strong> runs entirely on your local machine between your MCP client and child servers over stdio. No tool schemas, prompts, or responses ever leave your environment, and Pro license verification uses offline Ed25519 signatures.
+      <strong>Narrowband</strong> runs on your machine between your MCP client and your MCP servers. It only talks to the servers you configure: local ones over stdio, and remote ones over HTTPS if you add them.
     </p>
 
     <h2>Key Safety Controls</h2>
     <ul>
       <li><strong>Direct denied-tool interception:</strong> Tools matched by <code>deny</code> (or excluded by <code>allow</code>) are blocked at the proxy with a JSON-RPC error and never forwarded to the child server.</li>
-      <li><strong>Preserved MCP safety hints:</strong> <code>readOnlyHint</code>, <code>destructiveHint</code>, <code>idempotentHint</code>, and <code>openWorldHint</code> in <code>annotations</code> are always preserved so client approval prompts remain intact.</li>
+      <li><strong>Preserved MCP safety hints:</strong> <code>readOnlyHint</code>, <code>destructiveHint</code>, <code>idempotentHint</code>, and <code>openWorldHint</code> in <code>annotations</code> are preserved so client approval prompts stay intact.</li>
+      <li><strong>On-demand loading changes approvals:</strong> with <code>--lazy</code> every call reaches your client as <code>call_tool</code> (marked destructive), so per-tool approval rules no longer apply. <code>deny</code> still does.</li>
+      <li><strong>No credential forwarding:</strong> redirects from remote servers are refused.</li>
       <li><strong>Untouched errors &amp; media:</strong> Responses with <code>isError: true</code> and non-text items (<code>image</code>, <code>audio</code>, <code>resource</code>) are never truncated.</li>
       <li><strong>Zero telemetry:</strong> Savings logs are written locally to <code>~/.narrowband/savings.jsonl</code> with automatic 5 MB rotation.</li>
     </ul>
 
     <h2>Threat Model &amp; Verification</h2>
     <p>
-      Because Narrowband operates strictly as a local <code>stdio</code> wrapper between your AI client and child MCP processes, there is no hosted proxy, no cloud relay, and no prompt logging.
+      There is no hosted Narrowband proxy, no cloud relay and no prompt logging.
     </p>
     <ul>
-      <li><strong>Verify zero egress:</strong> Run <code>narrowband --dry-run -- &lt;server&gt;</code> under any local firewall or network monitor—no outbound sockets are opened.</li>
-      <li><strong>Offline Team licensing:</strong> Team licenses use signed Ed25519 tokens verified locally, with at most an optional daily check.</li>
+      <li><strong>Verify it yourself:</strong> run it under a firewall or network monitor. The only connections are the ones your configured servers need.</li>
     </ul>
 
     <p>

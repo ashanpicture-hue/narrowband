@@ -5,8 +5,8 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: read
-  id-token: write   # required for trusted publishing
+  contents: write   # create the GitHub Release
+  id-token: write   # npm trusted publishing and MCP Registry login
 
 jobs:
   publish:
@@ -20,12 +20,13 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: Tag must match package.json version
+      - name: Tag must match package.json and server.json
         run: |
           PKG_VERSION=$(node -p "require('./packages/proxy/package.json').version")
+          SERVER_VERSION=$(node -p "require('./packages/proxy/server.json').version")
           TAG_VERSION="${GITHUB_REF_NAME#v}"
-          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match packages/proxy/package.json version $PKG_VERSION"
+          if [ "$PKG_VERSION" != "$TAG_VERSION" ] || [ "$SERVER_VERSION" != "$TAG_VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json ($PKG_VERSION) or server.json ($SERVER_VERSION)"
             exit 1
           fi
       - run: pnpm install --frozen-lockfile
@@ -33,3 +34,13 @@ jobs:
       - run: pnpm -F @narrowband/proxy test
       - run: npm publish --provenance --access public
         working-directory: packages/proxy
+      - name: GitHub Release
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Update the official MCP Registry
+        working-directory: packages/proxy
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

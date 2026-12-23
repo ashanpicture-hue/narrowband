@@ -13,6 +13,9 @@ import { Terminal, MousePointer2, Monitor, Workflow, Plus, Server, Layers, Boxes
 // or any JSON POST endpoint (PUBLIC_AUDIT_ENDPOINT), or a pre-filled email fallback.
 const endpoint = import.meta.env.PUBLIC_AUDIT_ENDPOINT ?? "";
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? "";
+// Checkout links from your payment provider. The pay button stays hidden until they are set.
+const payAudit = import.meta.env.PUBLIC_PAYMENT_LINK_AUDIT ?? "";
+const paySetup = import.meta.env.PUBLIC_PAYMENT_LINK_SETUP ?? "";
 
 const clients = ["Claude Code", "Cursor", "Claude Desktop", "Windsurf / n8n", "Other"];
 const counts = ["1–2 servers", "3–5 servers", "6–10 servers", "10+ servers"];
@@ -30,7 +33,7 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#ededed" />
   <title>Book an MCP token audit | Narrowband</title>
-  <meta name="description" content="Four quick questions to book a one-time $99 Narrowband audit of your MCP setup." />
+  <meta name="description" content="Book a $99 MCP token audit: a written report on what each server costs and what to change." />
   <link rel="canonical" href="https://narrowband.us.ci/audit/" />
   <meta name="robots" content="index, follow" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -60,11 +63,12 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
 <body class="ob">
   <header class="ob-top">
     <a class="brand" href="/"><img src="/favicon.svg" width="30" height="30" alt="" /><b>Narrowband</b></a>
-    <span>Audit · $99 once</span>
+    <span id="price-tag">Audit · $99 once</span>
   </header>
 
   <main class="ob-card">
-    <form id="audit" action="mailto:hello@narrowband.us.ci?subject=Narrowband%20Audit" method="post" enctype="text/plain" data-endpoint={endpoint}>
+    <p class="ob-hint">A written report within 3 business days. <a href="/sample-report.html">See a sample</a></p>
+    <form id="audit" action="mailto:hello@narrowband.us.ci?subject=Narrowband%20Audit" method="post" enctype="text/plain" data-endpoint={endpoint} data-pay-audit={payAudit} data-pay-setup={paySetup}>
       <div class="ob-progress">
         <p id="where" aria-live="polite">Step 1 of 4</p>
         <div class="meter"><i id="bar" style="width:25%"></i></div>
@@ -104,6 +108,8 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
         <label class="ob-field" id="email-wrap">Work or personal email<input type="email" name="email" autocomplete="email" placeholder="you@company.com" /></label>
         <label class="ob-field" id="phone-wrap" hidden>Phone, with country code<input type="tel" name="phone" autocomplete="tel" placeholder="+92 300 1234567" /></label>
         <label class="ob-field">Company website or portfolio (optional)<input type="text" name="website" inputmode="url" autocomplete="url" placeholder="company.com" maxlength="200" /></label>
+        <label class="ob-field">Audit output (optional, speeds things up)<textarea name="audit_output" rows="4" maxlength="20000" spellcheck="false" placeholder="npx @narrowband/proxy audit <your mcp.json> --json"></textarea></label>
+        <p class="ob-hint">Paste the command output, never your mcp.json: it may contain API keys.</p>
         <label class="ob-opt" style="margin-top:12px"><input type="checkbox" name="marketing_opt_in" value="true" /><span>Yes, email me updates and marketing content</span></label>
         {turnstileSiteKey && <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" style="margin-top:14px"></div>}
         <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" class="ob-trap" aria-hidden="true" />
@@ -122,6 +128,7 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
     <div id="done" class="ob-done" hidden>
       <h1 tabindex="-1" id="done-title"></h1>
       <p id="done-text"></p>
+      <a class="btn dark" id="pay" rel="noopener" hidden></a>
       <a class="btn" href="/">Back to the site</a>
     </div>
   </main>
@@ -135,6 +142,8 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
     const field = (name: string) => inputs(name)[0];
     const goals = inputs("goals"), all = $<HTMLInputElement>("all");
     const KEY = "nb-audit";
+    const plan = new URLSearchParams(location.search).get("plan") === "setup" ? "setup" : "audit";
+    if (plan === "setup") $("price-tag").textContent = "Audit + setup · $299 once";
     let step = 0;
 
     const answers = () => {
@@ -146,6 +155,7 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
         servers: get("servers"), goals: d.getAll("goals").map(String), via,
         email: via === "email" ? get("email") : "", phone: via === "phone" ? get("phone") : "",
         website: get("website"),
+        audit_output: get("audit_output"),
         marketing_opt_in: d.get("marketing_opt_in") === "true",
         turnstile_token: get("cf-turnstile-response"),
       };
@@ -225,6 +235,15 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
       $("done-title").focus();
     }
 
+    function offerPayment() {
+      const link = plan === "setup" ? form.dataset.paySetup : form.dataset.payAudit;
+      if (!link) return;
+      const pay = $<HTMLAnchorElement>("pay");
+      pay.href = link;
+      pay.textContent = plan === "setup" ? "Pay $299 and book your slot" : "Pay $99 and start your audit";
+      pay.hidden = false;
+    }
+
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       clearTimeout(advance);
@@ -241,29 +260,41 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
       }
 
       const lines = [
+        `Plan: ${plan}`,
         `Client: ${a.client}${a.other ? ` (${a.other})` : ""}`, `MCP servers: ${a.servers}`,
         `Priorities: ${a.goals.join(", ")}`, a.via === "email" ? `Email: ${a.email}` : `Phone: ${a.phone}`,
         a.website ? `Website: ${a.website}` : "",
         `Marketing opt-in: ${a.marketing_opt_in ? "Yes" : "No"}`,
+        a.audit_output ? `Audit output:\n${a.audit_output}` : "",
       ].filter(Boolean).join("\n");
       const url = form.dataset.endpoint;
 
-      if (!supabase && !url) {
-        location.href = `mailto:hello@narrowband.us.ci?subject=${encodeURIComponent("Narrowband Audit")}&body=${encodeURIComponent(lines)}`;
-        return finish("One last step", "We opened an email with your answers. Press send in your mail app. If nothing opened, email your answers to hello@narrowband.us.ci.");
-      }
       const next = $<HTMLButtonElement>("next");
       next.disabled = true; next.textContent = "Sending…";
       try {
-        if (hasTurnstile) {
-          const verifyRes = await fetch("/api/verify-turnstile", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ token: a.turnstile_token }),
-          });
-          if (!verifyRes.ok) throw new Error("Human verification failed");
-        }
-        if (supabase) {
+        // The server verifies the human check, emails the owner and, when configured, stores the lead.
+        const lead = await fetch("/api/lead", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            client: a.client, other_client: a.other, servers: a.servers, goals: a.goals,
+            contact_via: a.via, email: a.email, phone: a.phone, website: a.website,
+            marketing_opt_in: a.marketing_opt_in, audit_output: a.audit_output,
+            plan, turnstile_token: a.turnstile_token,
+          }),
+        }).catch(() => null);
+        if (lead && lead.status === 403) throw new Error("Human verification failed");
+        const result = lead?.ok ? await lead.json().catch(() => null) : null;
+
+        if (result?.stored) {
+          // saved by the server
+        } else if (!supabase && !url) {
+          if (!result?.notified) {
+            location.href = `mailto:hello@narrowband.us.ci?subject=${encodeURIComponent("Narrowband Audit")}&body=${encodeURIComponent(lines.slice(0, 1800))}`;
+            offerPayment();
+            return finish("One last step", "We opened an email with your answers. Press send in your mail app. If nothing opened, email your answers to hello@narrowband.us.ci.");
+          }
+        } else if (supabase) {
           const payload = sanitizeAuditPayload({
             client: a.client,
             other_client: a.other || null,
@@ -276,15 +307,20 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
             marketing_opt_in: a.marketing_opt_in,
             turnstile_token: a.turnstile_token || "not_configured",
           });
-          const { error: dbError } = await supabase.from("audits").insert([payload]);
-          if (dbError) throw new Error(dbError.message);
+          let { error: dbError } = await supabase
+            .from("audits")
+            .insert([{ ...payload, plan, audit_output: a.audit_output || null }]);
+          // Older tables lack the two newest columns.
+          if (dbError) ({ error: dbError } = await supabase.from("audits").insert([payload]));
+          // An emailed lead is not lost, so do not ask the visitor to retry.
+          if (dbError && !result?.notified) throw new Error(dbError.message);
         } else if (url) {
           const res = await fetch(url, {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({ ...a, goals: a.goals.join(", "), summary: lines }),
+            body: JSON.stringify({ ...a, plan, goals: a.goals.join(", "), summary: lines }),
           });
-          if (!res.ok) throw new Error(String(res.status));
+          if (!res.ok && !result?.notified) throw new Error(String(res.status));
         }
         try { sessionStorage.removeItem(KEY); } catch {}
         (window as any).nbTrack?.("audit_submitted", {
@@ -292,7 +328,9 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
           server_count: a.servers,
           contact_via: a.via,
           marketing_opt_in: a.marketing_opt_in,
+          plan,
         });
+        offerPayment();
         finish("Request received", "Thanks. We will contact you with the next steps for your audit.");
       } catch {
         $("error").textContent = "That did not send. Try again, or email hello@narrowband.us.ci.";
@@ -309,6 +347,7 @@ const goalIcons = [Coins, Wallet, Target, Scissors];
         for (const name of ["client", "servers", "via"]) inputs(name).forEach((i) => { if (saved[name]) i.checked = i.value === saved[name]; });
         goals.forEach((g) => (g.checked = saved.goals?.includes(g.value) ?? false));
         for (const name of ["other", "email", "phone", "website"]) field(name).value = saved[name] ?? "";
+        form.querySelector<HTMLTextAreaElement>("textarea")!.value = saved.audit_output ?? "";
         const optIn = field("marketing_opt_in");
         if (optIn) optIn.checked = Boolean(saved.marketing_opt_in);
       }

@@ -104,27 +104,94 @@ export interface WrapResult {
   skipped: { name: string; reason: string }[];
 }
 
-export function wrapServers(map: ServerMap, version: string): WrapResult {
+const HEADER_ENV = "NARROWBAND_HEADER_";
+
+export interface WrapOptions {
+  /** Also wrap Streamable HTTP (url) servers. */
+  remote?: boolean;
+  /** Turn on on-demand tool loading for every wrapped server. */
+  lazy?: boolean;
+}
+
+export function wrapServers(map: ServerMap, version: string, opts: WrapOptions = {}): WrapResult {
   const res: WrapResult = { wrapped: [], already: [], skipped: [] };
   for (const [name, srv] of Object.entries(map)) {
     if (!isRecord(srv)) {
       res.skipped.push({ name, reason: "not an object" });
       continue;
     }
-    if (typeof srv.command !== "string" || !srv.command) {
-      res.skipped.push({ name, reason: 'no "command" field; remote/url servers are not wrapped' });
+    const isRemote = typeof srv.url === "string" && !srv.command;
+    if (!isRemote && (typeof srv.command !== "string" || !srv.command)) {
+      res.skipped.push({ name, reason: 'no "command" or "url" field' });
       continue;
     }
     if (isWrapped(srv)) {
       res.already.push(name);
       continue;
     }
-    const origArgs = Array.isArray(srv.args) ? srv.args : [];
-    srv.args = ["-y", `${PROXY_PKG}@${version}`, "--name", name, "--", srv.command, ...origArgs];
+    const prefix = ["-y", `${PROXY_PKG}@${version}`, "--name", name, ...(opts.lazy ? ["--lazy"] : [])];
+
+    if (!isRemote) {
+      const origArgs = Array.isArray(srv.args) ? srv.args : [];
+      srv.args = [...prefix, "--", srv.command as string, ...origArgs];
+      srv.command = "npx";
+      res.wrapped.push(name);
+      continue;
+    }
+
+    if (!opts.remote) {
+      res.skipped.push({ name, reason: "remote server; add --remote to wrap it" });
+      continue;
+    }
+    if (srv.type === "sse") {
+      res.skipped.push({ name, reason: "legacy SSE transport is not supported" });
+      continue;
+    }
+    const headers = isRecord(srv.headers) ? (srv.headers as Record<string, string>) : {};
+    const env: Record<string, string> = { ...srv.env };
+    const args = [...prefix, "--url", srv.url as string];
+    Object.entries(headers).forEach(([header, value], i) => {
+      env[`${HEADER_ENV}${i}`] = String(value);
+      args.push("--header-env", `${header}=${HEADER_ENV}${i}`);
+    });
+    if (typeof srv.type === "string") {
+      args.push("--remote-type", srv.type);
+      srv.type = "stdio";
+    }
+    delete srv.url;
+    delete srv.headers;
+    if (Object.keys(env).length > 0) srv.env = env;
     srv.command = "npx";
+    srv.args = args;
     res.wrapped.push(name);
   }
   return res;
+}
+
+/** Turns a wrapped remote entry back into {url, headers, type}. */
+function unwrapRemote(srv: McpServerEntry, args: string[]): boolean {
+  const at = args.indexOf("--url");
+  if (at === -1 || args[at + 1] === undefined) return false;
+  const headers: Record<string, string> = {};
+  const env: Record<string, string> = { ...srv.env };
+  let type: string | undefined;
+  for (let i = 0; i < args.length - 1; i++) {
+    if (args[i] === "--remote-type") type = args[i + 1];
+    if (args[i] !== "--header-env") continue;
+    const eq = args[i + 1].indexOf("=");
+    const key = args[i + 1].slice(eq + 1);
+    headers[args[i + 1].slice(0, eq)] = env[key] ?? "";
+    delete env[key];
+  }
+  srv.url = args[at + 1];
+  delete srv.command;
+  delete srv.args;
+  if (type) srv.type = type;
+  else delete srv.type;
+  if (Object.keys(headers).length > 0) srv.headers = headers;
+  if (Object.keys(env).length > 0) srv.env = env;
+  else delete srv.env;
+  return true;
 }
 
 export interface UnwrapResult {
@@ -138,6 +205,10 @@ export function unwrapServers(map: ServerMap): UnwrapResult {
     if (!isRecord(srv) || !isWrapped(srv)) continue;
     const args = srv.args as string[];
     const sep = args.indexOf("--");
+    if (sep === -1 && unwrapRemote(srv, args)) {
+      res.unwrapped.push(name);
+      continue;
+    }
     if (sep === -1 || args[sep + 1] === undefined) {
       res.untouched.push(name);
       continue;

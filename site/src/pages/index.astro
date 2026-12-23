@@ -7,8 +7,10 @@ import "../styles/global.css";
 import Analytics from "../components/Analytics.astro";
 import ConsentBanner from "../components/ConsentBanner.astro";
 import { loadBenchResults } from "../lib/bench";
-const { rows, isPlaceholder } = loadBenchResults();
-const servers = [["GitHub",18200,2350],["Slack",8900,1240],["Linear",7300,1060],["Postgres",6400,880],["Playwright",4180,580]] as const;
+const { rows, total, servers } = loadBenchResults();
+const payload = { before: total.before, lazy: total.lazy };
+const fmtN = (n: number) => n.toLocaleString("en-US");
+const squares = Math.round(total.before / 100);
 const cmd = "npx @narrowband/proxy wrap ~/.cursor/mcp.json";
 const links = [["Why","#problem"],["How it works","#story"],["Benchmark","#benchmark"],["Pricing","#pricing"],["FAQ","#faq"]];
 // Headings are split into words at build time, so the full text is in the HTML.
@@ -18,28 +20,27 @@ const headings = {
   fixes: words("One proxy, three fixes"),
   install: words("Change one line per server"),
   bench: words("Measured on real MCP servers"),
-  pricing: words("Pricing that pays for itself"),
+  pricing: words("Free tool, paid help"),
   faq: words("Questions"),
 };
 const chapters = [
-  ["Every server unloads its tools into your context.", "GitHub, Slack, Linear, Postgres and Playwright send every tool definition up front."],
-  ["45k tokens gone before you type a word.", "And it is sent again on every turn of the conversation."],
-  ["Narrowband cuts the noise on the way in.", "The proxy slims descriptions and schema fields. Every parameter stays."],
-  ["Same tools. About 6k tokens.", "Your client calls the same servers with the same arguments."],
+  ["Every server unloads its tools into your context.", "Each connected server sends the definitions of all its tools up front."],
+  [`${fmtN(total.before)} tokens before you type a word.`, `That is ${total.tools} tools across ${servers.length} servers in our benchmark.`],
+  ["Narrowband holds the catalog back.", "With --lazy the model sees two small tools and the tool names."],
+  [`About ${fmtN(total.lazy)} tokens up front.`, "Full definitions are fetched only for the tools a task needs."],
 ];
 const plans = [
-  { id: "audit", name: "Audit", price: "$99", unit: "once", note: "One-time payment", items: ["Send us your mcp.json","We count your upfront token tax","You get a pruned config and a before and after report"], cta: "Book an audit", subject: "Narrowband%20Audit" },
-  { id: "team", name: "Team", price: "$49", unit: "/month", note: "Billed monthly", badge: "First 10 teams", items: ["Everything in self-hosted","Per-tool budgets and task profiles","Savings reports and priority Discord help"], cta: "Join the first 10", subject: "Narrowband%20Team%20(Monthly)" },
-  { id: "self", name: "Self-hosted", price: "$99", unit: "once", note: "One-time payment", items: ["The proxy, running on your machine","We wrap your mcp.json with you","Schema slimming and response caps"], cta: "Get the proxy", subject: "Narrowband%20Self-hosted" },
+  { id: "free", name: "Do it yourself", price: "$0", unit: "", note: "MIT licensed", items: ["The full proxy: slimming, on-demand loading, response caps","Local and remote MCP servers","Audit command with a shareable report"], cta: "Install", href: "#install" },
+  { id: "audit", name: "Audit", price: "$99", unit: "once", note: "One-time payment", items: ["You run one command and send us the output","A written report: what each server costs and what to change","A tuned narrowband.json for your team","Delivered within 3 business days"], cta: "Book an audit", href: "/audit/?plan=audit" },
+  { id: "setup", name: "Audit + setup", price: "$299", unit: "once", note: "Up to 10 developers", items: ["Everything in the audit","Response budgets tuned on your real tool calls","One follow-up check after two weeks"], cta: "Book setup", href: "/audit/?plan=setup" },
 ];
-// Order: Audit, Self-hosted, Team (featured plan last, as before)
-const orderedPlans = [plans[0], plans[2], plans[1]];
 const faq = [
-  ["Does it change what my tools do?","No. Calls go to the same server with the same arguments. Only the text sent back to the model changes."],
-  ["Which clients work?","Anything that runs MCP servers over stdio, including Claude Code, Claude Desktop, Cursor, Windsurf and n8n."],
-  ["Does any data leave my machine?","No. The proxy runs locally between your client and your servers. The only network call is an optional Team license check, once a day."],
-  ["What if a response is cut too hard?","Raise that tool's budget in narrowband.json, or set it to 0 to never cut it."],
-  ["How do I know it will save money?","Book the $99 audit. We count your real upfront token tax and show the before and after on your own config."],
+  ["Does it change what my tools do?","No. Calls reach the same server with the same arguments. Narrowband changes what the model reads: shorter definitions, and capped responses."],
+  ["What is the catch with --lazy?","The model spends an extra step looking a tool up, and your client sees every call as call_tool, so per-tool approval rules stop applying. It is off unless you turn it on."],
+  ["My client already searches tools on demand. Do I still need this?","For tool definitions, much less. Response caps and deny lists still help. The audit tells you if it is not worth it."],
+  ["Which clients and servers work?","Clients that run stdio MCP servers, such as Claude Code, Claude Desktop, Cursor, Windsurf, VS Code and n8n. Servers can be local, or remote over Streamable HTTP with header authentication. Interactive OAuth logins are not supported."],
+  ["Does any data leave my machine?","The proxy only talks to the MCP servers you point it at. It has no telemetry and no license checks."],
+  ["What do I send for an audit?","The output of narrowband audit --json. It has server names, tool names and token counts. Do not send your mcp.json: it often holds API keys."],
 ];
 ---
 <!doctype html>
@@ -54,17 +55,17 @@ const faq = [
       setTimeout(() => { if (!window.__nb) document.documentElement.classList.remove("js", "motion"); }, 3000);
     }
   </script>
-  <title>Narrowband: cut MCP token overhead for B2B AI teams</title>
+  <title>Narrowband: cut MCP token overhead for AI agent teams</title>
   <link rel="canonical" href="https://narrowband.us.ci/" />
   <meta name="robots" content="index, follow" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Narrowband" />
   <meta property="og:url" content="https://narrowband.us.ci/" />
-  <meta property="og:title" content="Narrowband: cut MCP token overhead for B2B AI teams" />
-  <meta property="og:description" content="Drop-in MCP proxy that slims tool definitions and bounds oversized responses with no code changes." />
+  <meta property="og:title" content="Narrowband: cut MCP token overhead for AI agent teams" />
+  <meta property="og:description" content="Open-source MCP proxy that slims tool definitions, loads tools on demand and caps oversized responses." />
   <meta property="og:image" content="https://narrowband.us.ci/og-image.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Narrowband: cut MCP token overhead for B2B AI teams" />
+  <meta name="twitter:title" content="Narrowband: cut MCP token overhead for AI agent teams" />
   <meta name="twitter:description" content="Drop-in MCP proxy that slims tool definitions and bounds oversized responses." />
   <meta name="twitter:image" content="https://narrowband.us.ci/og-image.jpg" />
   <script type="application/ld+json" set:html={JSON.stringify({
@@ -95,16 +96,6 @@ const faq = [
         ]
       },
       {
-        "@type": "VideoObject",
-        "name": "Narrowband: Cut MCP Token Overhead by 70-90%",
-        "description": "28-second overview showing how Narrowband sits between AI clients (Cursor, Claude, n8n) and MCP servers to slim tool schemas and bound oversized responses, cutting $500/mo in upfront context tax.",
-        "thumbnailUrl": "https://narrowband.us.ci/og-image.jpg",
-        "uploadDate": "2026-12-11T00:00:00Z",
-        "duration": "PT28S",
-        "contentUrl": "https://narrowband.us.ci/narrowband-explainer.mp4",
-        "embedUrl": "https://narrowband.us.ci/"
-      },
-      {
         "@type": "SoftwareApplication",
         "name": "Narrowband",
         "applicationCategory": "DeveloperApplication",
@@ -113,7 +104,8 @@ const faq = [
         "description": "Drop-in MCP proxy that slims tool definitions and bounds oversized responses with no code changes.",
         "offers": [
           { "@type": "Offer", "price": "0", "priceCurrency": "USD", "name": "Free (MIT)" },
-          { "@type": "Offer", "price": "49", "priceCurrency": "USD", "name": "Pro (Team/Month)" }
+          { "@type": "Offer", "price": "99", "priceCurrency": "USD", "name": "MCP token audit" },
+          { "@type": "Offer", "price": "299", "priceCurrency": "USD", "name": "Audit and setup" }
         ]
       },
       {
@@ -127,7 +119,7 @@ const faq = [
     ]
   })} />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta name="description" content="A drop-in MCP proxy for B2B AI teams running GitHub, Slack, Postgres, Linear and more. Slims tool schemas and caps oversized responses to cut your token bill." />
+  <meta name="description" content="Open-source MCP proxy that slims tool definitions, loads tools on demand and caps oversized responses. Paid token audits for teams." />
   <Analytics />
 </head>
 <body>
@@ -170,22 +162,22 @@ const faq = [
   <main id="main">
   <header class="hero" id="top">
     <video data-speed="-0.25" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260424_064411_9e9d7f84-9277-41f4-ab10-59172d89e6be.mp4" poster="https://images.unsplash.com/photo-1557683316-973673baf926?w=1600&q=60" preload="auto" autoplay loop muted playsinline aria-hidden="true"></video>
-    <span class="eyebrow intro" style="--d:0">MCP context-diet proxy for B2B AI teams</span>
+    <span class="eyebrow intro" style="--d:0">MCP context-diet proxy for agent teams</span>
     <h1><span class="line"><span style="--d:1">Stop paying for <em>tools</em></span></span> <span class="line"><span style="--d:2">nobody called</span></span></h1>
-    <p class="lede intro" style="--d:4">Running 4 to 6 MCP servers? Narrowband sits between your AI client and your servers and cuts 70 to 90% of the token overhead, with no code changes.</p>
-    <div class="cta intro" style="--d:5"><a class="btn dark" href="#story">Watch the tokens drop</a><a class="btn ghost" href="/audit">Get a $99 audit</a></div>
+    <p class="lede intro" style="--d:4">Narrowband sits between your AI client and your MCP servers. In our benchmark it cut tool-definition tokens by {total.saved} by slimming, and by {total.lazySaved} with on-demand loading. No code changes.</p>
+    <div class="cta intro" style="--d:5"><a class="btn dark" href="#story">Watch the tokens drop</a><a class="btn ghost" href="/audit/?plan=audit">Get a $99 audit</a></div>
     <div class="tray intro" style="--d:6">
       <div class="card">
         <h2 class="mini">Your MCP servers</h2>
-        {servers.map(([n,b,a]) => <button class="srv" type="button" aria-pressed="true" data-b={b} data-a={a}><span>{n}</span><span>{b.toLocaleString("en-US")}</span></button>)}
+        {servers.map((r) => <button class="srv" type="button" aria-pressed="true" data-b={r.before} data-a={r.lazy}><span>{r.server}</span><span>{fmtN(r.before)}</span></button>)}
       </div>
       <div class="card meterbox">
         <h2 class="mini">Tokens per turn</h2>
-        <div class="num" id="total">6,110</div>
-        <div class="meter"><i id="fill" style="width:13.6%"></i></div>
-        <p id="note" aria-live="polite">38,870 tokens saved on every turn</p>
-        <button class="btn" id="proxy" type="button" aria-pressed="true">Proxy on</button>
-        <p><small>Example setup, approximate counts. Tap a server to remove it.</small></p>
+        <div class="num" id="total">{fmtN(total.lazy)}</div>
+        <div class="meter"><i id="fill" data-max={total.before} style={`width:${(total.lazy / total.before) * 100}%`}></i></div>
+        <p id="note" aria-live="polite">{fmtN(total.before - total.lazy)} tokens fewer up front</p>
+        <button class="btn" id="proxy" type="button" aria-pressed="true">On-demand loading on</button>
+        <p><small>Measured, approximate counts. Looked-up definitions add tokens during a task. Tap a server to remove it.</small></p>
       </div>
     </div>
   </header>
@@ -197,16 +189,16 @@ const faq = [
       </ol>
       <div class="viz">
         <canvas id="field" aria-hidden="true"></canvas>
-        <p class="counter"><span class="num" id="count">6,110</span><small>tokens, example setup. One square is 100.</small></p>
+        <p class="counter"><span class="num" id="count" data-before={payload.before} data-after={payload.lazy}>{fmtN(total.lazy)}</span><small>upfront tokens, our benchmark. One square is about {Math.round(total.before / squares)}.</small></p>
       </div>
     </div>
   </section>
 
   <section class="panel" id="problem" data-ghost="overhead">
     <h2 class="split" data-r>{headings.problem.map((w, i) => <Fragment><span class="w"><span style={`--i:${i}`}>{w}</span></span>{" "}</Fragment>)}</h2>
-    <p>Connect GitHub, Slack, Postgres, Linear and a CRM, and 40 to 50% of the context window can be gone before anyone types a prompt. Your Anthropic or OpenAI bill already shows it.</p>
+    <p>Every server you connect adds its full tool list to the context. Unless your client loads tools on demand, you pay for all of it on every turn.</p>
     <div class="grid">
-      <div class="card" data-r><h3>Bigger API bills</h3><p>Every turn re-sends every tool definition. Five servers is about 45k tokens per turn in our example setup.</p></div>
+      <div class="card" data-r><h3>Bigger API bills</h3><p>Definitions are sent again on every turn. Our {servers.length} benchmark servers cost {fmtN(total.before)} tokens before any work.</p></div>
       <div class="card" data-r><h3>Wrong tool calls</h3><p>Dozens of near-identical tools leave the model undecided, and it picks the wrong one more often.</p></div>
       <div class="card" data-r><h3>Runaway responses</h3><p>One unbounded database or Git query can fill the window in a single call.</p></div>
     </div>
@@ -215,9 +207,9 @@ const faq = [
   <section class="panel dark-panel" data-ghost="proxy">
     <h2 class="split" data-r>{headings.fixes.map((w, i) => <Fragment><span class="w"><span style={`--i:${i}`}>{w}</span></span>{" "}</Fragment>)}</h2>
     <div class="grid">
-      <div class="card" data-r><h3>Slims tool definitions</h3><p>Verbose descriptions and redundant JSON fields are stripped from tools/list. Every parameter stays.</p></div>
-      <div class="card" data-r><h3>Bounds big responses</h3><p>tools/call output is capped to a token or line limit you set. The model gets the first page and a note on how to ask for more. Errors are never cut.</p></div>
-      <div class="card" data-r><h3>Hides unused tools</h3><p>Allow or deny tools per server so the model sees fewer, better choices. Progressive tool loading is next on the roadmap.</p></div>
+      <div class="card" data-r><h3>Slims tool definitions</h3><p>Verbose descriptions and redundant JSON fields are stripped from tools/list. Every parameter stays. With --lazy, definitions are loaded only when needed.</p></div>
+      <div class="card" data-r><h3>Bounds big responses</h3><p>tools/call output is capped to a token limit you set. The model gets the first items and a note on how to ask for more. Errors are never cut.</p></div>
+      <div class="card" data-r><h3>Hides unused tools</h3><p>Allow or deny tools per server so the model sees fewer, better choices.</p></div>
     </div>
   </section>
 
@@ -238,30 +230,26 @@ const faq = [
 
   <section class="panel" id="benchmark" data-ghost="measured">
     <h2 class="split" data-r>{headings.bench.map((w, i) => <Fragment><span class="w"><span style={`--i:${i}`}>{w}</span></span>{" "}</Fragment>)}</h2>
-    <p>Counted with cl100k_base, an approximation for Claude and Gemini.{isPlaceholder && " Run pnpm bench to fill this table."}</p>
+    <p>Counted with cl100k_base, an approximation for Claude and Gemini. Savings from slimming depend on how wordy a server is.</p>
     <div class="scroll card"><table>
-      <tr><th>Server</th><th>Tools</th><th>Before</th><th>After</th><th>Saved</th></tr>
-      {rows.map((r) => <tr style={r.isTotal ? "font-weight:600" : ""}><td>{r.server}</td><td>{r.tools}</td><td>{r.before}</td><td>{r.after}</td><td>{r.saved}</td></tr>)}
+      <tr><th>Server</th><th>Tools</th><th>Before</th><th>Slimmed</th><th>On demand</th></tr>
+      {rows.map((r) => <tr style={r.isTotal ? "font-weight:600" : ""}><td>{r.server}</td><td>{r.tools}</td><td>{fmtN(r.before)}</td><td>{fmtN(r.slimmed)} (-{r.saved})</td><td>{fmtN(r.lazy)} (-{r.lazySaved})</td></tr>)}
     </table></div>
   </section>
 
   <section class="panel pricing" id="pricing">
     <div class="center">
       <h2 class="split" data-r>{headings.pricing.map((w, i) => <Fragment><span class="w"><span style={`--i:${i}`}>{w}</span></span>{" "}</Fragment>)}</h2>
-      <p>If MCP overhead costs your team $200 to $500 a month in API spend, the first plan below is an easy yes. Start with an audit to see your own number.</p>
-      <div class="pricing-tabs" role="group" aria-label="Team billing cycle">
-        <button class="pricing-tab" type="button" aria-pressed="true" data-billing="monthly">Monthly</button>
-        <button class="pricing-tab" type="button" aria-pressed="false" data-billing="annual">Annual (save 20%)</button>
-      </div>
+      <p>The tool is free. Pay only if you want us to find the waste and fix it with you. <a href="/sample-report.html">See a sample report</a>.</p>
     </div>
     <div class="plans">
-      {orderedPlans.map((p, i) => (
-        <article class:list={["plan", { featured: p.id === "team" }]} data-r style={`--i:${i}`}>
-          <div class="plan-top"><h3>{p.name}</h3>{p.badge && <span class="badge">{p.badge}</span>}</div>
-          <p class="price"><b id={`${p.id}-price`}>{p.price}</b> <span>{p.unit}</span></p>
-          <p class="bill" id={`${p.id}-bill`}>{p.note}</p>
+      {plans.map((p, i) => (
+        <article class:list={["plan", { featured: p.id === "audit" }]} data-r style={`--i:${i}`}>
+          <div class="plan-top"><h3>{p.name}</h3></div>
+          <p class="price"><b>{p.price}</b> <span>{p.unit}</span></p>
+          <p class="bill">{p.note}</p>
           <ul>{p.items.map((t) => <li>{t}</li>)}</ul>
-          <a class:list={["btn", p.id === "team" ? "" : "ghost"]} id={`${p.id}-cta`} href={p.id === "audit" || p.id === "self" ? "/audit" : `mailto:hello@narrowband.us.ci?subject=${p.subject}`}>{p.cta}</a>
+          <a class:list={["btn", p.id === "audit" ? "" : "ghost"]} href={p.href}>{p.cta}</a>
         </article>
       ))}
     </div>
@@ -282,8 +270,8 @@ const faq = [
       <div class="f-col"><h3>Product</h3><ul><li><a href="#problem">Why</a></li><li><a href="#story">How it works</a></li><li><a href="#benchmark">Benchmark</a></li></ul></div>
       <div class="f-col"><h3>Setup</h3><ul><li><a href="#install">Install</a></li><li><a href="/docs/">Docs</a></li><li><a href="/benchmarks/">Benchmarks</a></li><li><a href="/security/">Security</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li></ul></div>
       <div class="f-col"><h3>Works with</h3><ul><li><span>Cursor</span></li><li><span>Claude Code</span></li><li><span>Claude Desktop</span></li><li><span>n8n</span></li></ul></div>
-      <div class="f-col"><h3>Contact</h3><ul><li><a href="/audit">Book an audit</a></li><li><a href="/audit">Join the first 10</a></li><li><a href="mailto:hello@narrowband.us.ci">Email us</a></li></ul></div>
-      <p class="f-note">Built for B2B teams running 4 to 6 MCP servers. Token counts use <b>cl100k_base</b>, an approximation for Claude and Gemini. Example setups are approximate.</p>
+      <div class="f-col"><h3>Contact</h3><ul><li><a href="/audit/?plan=audit">Book an audit</a></li><li><a href="/sample-report.html">Sample report</a></li><li><a href="mailto:hello@narrowband.us.ci">Email us</a></li></ul></div>
+      <p class="f-note">Built for teams running several MCP servers. Token counts use <b>cl100k_base</b>, an approximation for Claude and Gemini.</p>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
       <p class="f-copy">&copy; 2026 Narrowband</p>
@@ -348,9 +336,9 @@ const faq = [
       srv.filter(on).forEach((s) => { before += +s.dataset.b!; after += +s.dataset.a!; });
       const now = on(proxy) ? after : before;
       $("total").textContent = fmt(now);
-      $("fill").style.width = `${(now / 44980) * 100}%`;
-      $("note").textContent = on(proxy) ? `${fmt(before - after)} tokens saved on every turn` : "Everything is sent on every turn";
-      proxy.textContent = on(proxy) ? "Proxy on" : "Proxy off";
+      $("fill").style.width = `${(now / Number($("fill").dataset.max)) * 100}%`;
+      $("note").textContent = on(proxy) ? `${fmt(before - after)} tokens fewer up front` : "Every definition is sent on every turn";
+      proxy.textContent = on(proxy) ? "On-demand loading on" : "On-demand loading off";
     }
     [...srv, proxy].forEach((b) => b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(!on(b))); update(); }));
     update();
@@ -360,16 +348,6 @@ const faq = [
       try { await navigator.clipboard.writeText(b.dataset.cmd!); b.textContent = "Copied"; }
       catch { b.textContent = "Select the command below"; }
     });
-
-    // Billing toggle (only the Team plan changes)
-    const tabs = [...document.querySelectorAll<HTMLButtonElement>(".pricing-tab")];
-    tabs.forEach((tab) => tab.addEventListener("click", () => {
-      const annual = tab.dataset.billing === "annual";
-      tabs.forEach((t) => t.setAttribute("aria-pressed", String(t === tab)));
-      $("team-price").textContent = annual ? "$39" : "$49";
-      $("team-bill").textContent = annual ? "$468 billed yearly" : "Billed monthly";
-      ($("team-cta") as HTMLAnchorElement).href = `mailto:hello@narrowband.us.ci?subject=Narrowband%20Team%20(${annual ? "Annual" : "Monthly"})`;
-    }));
 
     // Mobile menu closes after choosing a link, on Escape, or on an outside tap
     const menu = document.querySelector<HTMLDetailsElement>(".menu")!;
@@ -386,9 +364,10 @@ const faq = [
     document.querySelectorAll("[data-r]").forEach((el) => io.observe(el));
 
     const chapters = [...document.querySelectorAll(".chapters li")];
-    // Scroll story: 450 squares flood in, the proxy line sweeps, 61 survive
+    // Scroll story: the squares flood in, the proxy line sweeps, a few survive
     const story = $("story"), canvas = $("field") as HTMLCanvasElement, ctx = canvas.getContext("2d")!;
-    const N = 450, KEEP = 61;
+    const BEFORE = Number($("count").dataset.before), AFTER = Number($("count").dataset.after);
+    const N = Math.round(BEFORE / 100), KEEP = Math.max(1, Math.round(AFTER / 100));
     const kept = new Set(Array.from({ length: KEEP }, (_, i) => Math.floor((i * N) / KEEP)));
     const clamp = (v: number) => Math.min(1, Math.max(0, v));
     const ease = (t: number) => t * t * (3 - 2 * t);
@@ -435,7 +414,7 @@ const faq = [
         ctx.fillStyle = "#ef4d23"; ctx.shadowColor = "#ef4d23"; ctx.shadowBlur = 40;
         ctx.fillRect(line - 3, 0, 6, H); ctx.shadowBlur = 0;
       }
-      $("count").textContent = fmt(count >= N ? 44980 : count <= KEEP && sweep === 1 ? count * (6110 / KEEP) : count * (44980 / N));
+      $("count").textContent = fmt(count >= N ? BEFORE : count <= KEEP && sweep === 1 ? count * (AFTER / KEEP) : count * (BEFORE / N));
       const c = p < 0.33 ? 0 : p < 0.47 ? 1 : p < 0.74 ? 2 : 3;
       chapters.forEach((el, i) => el.classList.toggle("on", i === c));
     }

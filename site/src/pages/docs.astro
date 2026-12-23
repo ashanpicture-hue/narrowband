@@ -51,14 +51,16 @@ import ConsentBanner from "../components/ConsentBanner.astro";
   <main class="panel">
     <h1>Narrowband CLI &amp; Configuration Reference</h1>
     <p>
-      <strong>Narrowband</strong> is a drop-in stdio MCP proxy (<code>@narrowband/proxy</code>) that sits between an AI client and any Model Context Protocol server. It slims <code>tools/list</code> schemas, bounds oversized <code>tools/call</code> responses, and filters unused tools using <code>narrowband.json</code>.
+      <strong>Narrowband</strong> is a drop-in MCP proxy (<code>@narrowband/proxy</code>) that sits between an AI client and any Model Context Protocol server. It slims <code>tools/list</code> schemas, bounds oversized <code>tools/call</code> responses, and filters unused tools using <code>narrowband.json</code>.
     </p>
 
     <h2>CLI Commands</h2>
-    <pre><code>{`narrowband [options] -- <command> [args...]   # Run stdio MCP proxy
-narrowband wrap <mcp.json> [--out file]        # Rewrite mcp.json to route through narrowband
+    <pre><code>{`narrowband [options] -- <command> [args...]   # Run in front of a local server
+narrowband [options] --url <https://...>       # Run in front of a remote server
+narrowband wrap <mcp.json> [--remote] [--lazy] # Rewrite mcp.json to route through narrowband
+narrowband unwrap <mcp.json>                   # Undo wrap
 narrowband report [--since 7d] [--price 3.00]  # Print local savings from savings.jsonl
-narrowband audit <mcp.json>                    # Measure upfront token tax per server`}</code></pre>
+narrowband audit <mcp.json> [--report r.html]  # Measure the token tax and write a report`}</code></pre>
 
     <h2>Proxy Options</h2>
     <table class="bench-table">
@@ -70,6 +72,9 @@ narrowband audit <mcp.json>                    # Measure upfront token tax per s
         <tr><td><code>--config &lt;path&gt;</code></td><td><code>./narrowband.json</code></td><td>Explicit config file path</td></tr>
         <tr><td><code>--max-response-tokens &lt;n&gt;</code></td><td><code>2000</code></td><td>Token budget for <code>tools/call</code> results (<code>0</code> disables)</td></tr>
         <tr><td><code>--desc-max-chars &lt;n&gt;</code></td><td><code>160</code></td><td>Max tool description length after slimming</td></tr>
+        <tr><td><code>--lazy</code></td><td>off</td><td>List only <code>find_tools</code> and <code>call_tool</code>; load definitions on demand</td></tr>
+        <tr><td><code>--url &lt;url&gt;</code></td><td>-</td><td>Remote Streamable HTTP server (no OAuth logins, no legacy SSE)</td></tr>
+        <tr><td><code>--header "Name: value"</code></td><td>-</td><td>Header for <code>--url</code>; <code>--header-env Name=VAR</code> reads it from the environment</td></tr>
         <tr><td><code>--no-slim</code></td><td>off</td><td>Disable <code>tools/list</code> schema slimming</td></tr>
         <tr><td><code>--no-bound</code></td><td>off</td><td>Disable <code>tools/call</code> response bounding</td></tr>
         <tr><td><code>--dry-run</code></td><td>off</td><td>Measure and log savings without modifying messages</td></tr>
@@ -92,7 +97,8 @@ narrowband audit <mcp.json>                    # Measure upfront token tax per s
 
     <h2>Client Setup Guides</h2>
     <ul>
-      <li><strong>Claude Code:</strong> Run <code>npx @narrowband/proxy wrap ~/.claude.json</code> (or project <code>.mcp.json</code>) to wrap all stdio servers automatically.</li>
+      <li><strong>Claude Code, one server:</strong> <code>claude mcp add github -- npx -y @narrowband/proxy --lazy -- npx -y @modelcontextprotocol/server-github</code></li>
+      <li><strong>Claude Code, whole file:</strong> Run <code>npx @narrowband/proxy wrap ~/.claude.json</code> (or project <code>.mcp.json</code>) to wrap the stdio servers at the top level of the file.</li>
       <li><strong>Cursor:</strong> Run <code>npx @narrowband/proxy wrap ~/.cursor/mcp.json</code> and restart Cursor's MCP panel.</li>
       <li><strong>Claude Desktop &amp; Windsurf:</strong> Point <code>wrap</code> at your client's <code>mcp_config.json</code> / <code>claude_desktop_config.json</code>.</li>
       <li><strong>Dry-run first:</strong> Pass <code>--dry-run</code> to log exact token savings to <code>~/.narrowband/savings.jsonl</code> without modifying any payloads.</li>

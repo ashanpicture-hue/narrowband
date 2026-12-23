@@ -203,7 +203,8 @@ body{padding:0 8px 8px}
 .ob-opt{-webkit-tap-highlight-color:transparent}
 .ob-field{display:block;margin-top:16px;font-size:.875rem;font-weight:550}
 .ob-field input{display:block;width:100%;min-height:50px;margin-top:6px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;font:400 1rem var(--sans);color:var(--ink);background:#fff}
-.ob-field input:focus{outline:2px solid var(--o);outline-offset:1px}
+.ob-field textarea{display:block;width:100%;margin-top:6px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;font:400 .8125rem/1.5 ui-monospace,monospace;color:var(--ink);background:#fff;resize:vertical}
+.ob-field textarea:focus,.ob-field input:focus{outline:2px solid var(--o);outline-offset:1px}
 .ob-hint{margin:14px 0 0;font-size:.875rem;color:var(--mute)}.ob-step legend+.ob-hint{margin:-12px 0 16px}.ob-hint a{text-decoration:underline}
 .ob-trap{position:absolute;left:-9999px}
 .ob-error{min-height:1.6em;margin:24px 0 8px;font-size:.875rem;color:var(--o-text)}

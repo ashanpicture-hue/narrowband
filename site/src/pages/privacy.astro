@@ -28,12 +28,12 @@ import ConsentBanner from "../components/ConsentBanner.astro";
 
   <main class="panel">
     <h1>Privacy Policy</h1>
-    <p><em>Effective Date: December 14, 2026</em></p>
+    <p><em>Effective Date: December 24, 2026</em></p>
     <p><em>Disclaimer: This is a template for informational purposes. Consult with a qualified attorney for legal advice specific to your situation.</em></p>
 
     <h2>1. Local-Only Proxy Execution</h2>
     <p>
-      The open-source <code>@narrowband/proxy</code> CLI runs entirely on your local machine between your MCP client and your child MCP servers over stdio. Narrowband does not collect, transmit, store, or inspect your prompts, tool schemas, API keys, or tool responses. Savings logs are written strictly to your local filesystem (<code>~/.narrowband/savings.jsonl</code>).
+      The open-source <code>@narrowband/proxy</code> CLI runs entirely on your local machine between your MCP client and your MCP servers, and connects only to the servers you configure. Narrowband does not collect, transmit, store, or inspect your prompts, tool schemas, API keys, or tool responses. Savings logs are written strictly to your local filesystem (<code>~/.narrowband/savings.jsonl</code>).
     </p>
 
     <h2>2. Website Analytics &amp; Consent</h2>
@@ -43,12 +43,12 @@ import ConsentBanner from "../components/ConsentBanner.astro";
 
     <h2>3. Audit Form, Supabase &amp; Bot Protection</h2>
     <p>
-      When you submit the <a href="/audit/">MCP Token Audit</a> form, we collect your MCP client type, server count, optimization goals, contact details (email or phone), optional company website, and your marketing opt-in preference. Submissions are stored securely in <strong>Supabase</strong> and protected against automated abuse by <strong>Cloudflare Turnstile</strong>, which processes technical signals (such as IP address and browser characteristics) solely to verify human interaction.
+      When you submit the <a href="/audit/">MCP Token Audit</a> form, we collect your MCP client type, server count, optimization goals, contact details (email or phone), optional company website, the plan you chose, any audit output you paste (server names, tool names and token counts), and your marketing opt-in preference. Submissions are stored securely in <strong>Supabase</strong> and protected against automated abuse by <strong>Cloudflare Turnstile</strong>, which processes technical signals (such as IP address and browser characteristics) solely to verify human interaction. We are notified of new submissions by email sent through <strong>Brevo</strong>.
     </p>
 
     <h2>4. Email Marketing &amp; Communications</h2>
     <p>
-      We only send product updates or marketing emails if you explicitly check <em>"Yes, email me updates and marketing content"</em> on the audit form (CAN-SPAM, CASL, and GDPR compliant). You may opt out at any time by replying to any email or contacting <a href="mailto:hello@narrowband.us.ci">hello@narrowband.us.ci</a>. If you email us directly at <a href="mailto:hello@narrowband.us.ci">hello@narrowband.us.ci</a>, <a href="mailto:support@narrowband.us.ci">support@narrowband.us.ci</a>, <a href="mailto:billing@narrowband.us.ci">billing@narrowband.us.ci</a>, or <a href="mailto:security@narrowband.us.ci">security@narrowband.us.ci</a>, we use your message solely to respond to your inquiry, deliver an Audit, or manage your Team subscription.
+      We only send product updates or marketing emails if you explicitly check <em>"Yes, email me updates and marketing content"</em> on the audit form (CAN-SPAM, CASL, and GDPR compliant). You may opt out at any time by replying to any email or contacting <a href="mailto:hello@narrowband.us.ci">hello@narrowband.us.ci</a>. If you email us directly at <a href="mailto:hello@narrowband.us.ci">hello@narrowband.us.ci</a>, <a href="mailto:support@narrowband.us.ci">support@narrowband.us.ci</a>, <a href="mailto:billing@narrowband.us.ci">billing@narrowband.us.ci</a>, or <a href="mailto:security@narrowband.us.ci">security@narrowband.us.ci</a>, we use your message solely to respond to your inquiry, or deliver an audit.
     </p>
 
     <h2>5. Your Rights (GDPR / CCPA / LGPD)</h2>

@@ -1,8 +1,8 @@
-import { createInterface } from "node:readline";
 import type { ResolvedServerConfig } from "./config.js";
+import { metaTools, type Tool } from "./lazy.js";
 import { slimToolsList } from "./slim.js";
-import { spawnChild } from "./spawn.js";
 import { countJsonTokens } from "./tokens.js";
+import { connectUpstream, type Upstream, type UpstreamTarget } from "./upstream.js";
 
 export interface ToolCost {
   name: string;
@@ -15,12 +15,17 @@ export interface ServerMeasurement {
   kept: number;
   before: number;
   after: number;
+  /** Upfront tokens with on-demand loading (--lazy). */
+  lazy: number;
   pages: number;
   heaviest: ToolCost[];
 }
 
 export interface MeasureOptions {
   env?: Record<string, string>;
+  /** Measure a remote Streamable HTTP server instead of spawning a command. */
+  url?: string;
+  headers?: Record<string, string>;
   timeoutMs: number;
   config: ResolvedServerConfig;
   clientVersion: string;
@@ -35,9 +40,8 @@ interface RpcMessage {
 const MAX_PAGES = 100;
 
 /**
- * Starts an MCP server over stdio, lists every tool (following nextCursor
- * pagination) and measures the tool-definition tokens before and after slimming.
- * Uses cross-spawn so `npx` and other .cmd shims work on Windows.
+ * Connects to an MCP server, lists every tool (following nextCursor pagination)
+ * and measures the tool-definition tokens before and after slimming.
  */
 export function measureServer(
   name: string,
@@ -46,16 +50,11 @@ export function measureServer(
   opts: MeasureOptions
 ): Promise<ServerMeasurement> {
   return new Promise((resolvePromise, rejectPromise) => {
-    const child = spawnChild(command, args, {
-      stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, ...opts.env },
-    });
-
     let settled = false;
     let nextId = 1;
     const waiting = new Map<number, (m: RpcMessage) => void>();
+    let upstream: Upstream | undefined;
 
-    const rl = createInterface({ input: child.stdout!, crlfDelay: Infinity });
     const timer = setTimeout(
       () =>
         finish(() =>
@@ -68,41 +67,35 @@ export function measureServer(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      rl.close();
-      try {
-        child.kill();
-      } catch {
-        // already gone
-      }
+      upstream?.kill();
       done();
     }
 
-    child.stdin!.on("error", () => { /* EPIPE: child already exited */ });
-    child.stderr?.on("data", () => { /* drain so the pipe never blocks the server */ });
-
-    rl.on("line", (line) => {
-      if (!line.trim()) return;
-      try {
-        const msg = JSON.parse(line) as RpcMessage;
-        if (typeof msg.id === "number") {
-          const waiter = waiting.get(msg.id);
-          if (waiter) {
-            waiting.delete(msg.id);
-            waiter(msg);
+    const target: UpstreamTarget = opts.url
+      ? { url: opts.url, headers: opts.headers }
+      : { command, args, env: opts.env };
+    upstream = connectUpstream(target, {
+      onLine(line) {
+        try {
+          const msg = JSON.parse(line) as RpcMessage;
+          if (typeof msg.id === "number") {
+            const waiter = waiting.get(msg.id);
+            if (waiter) {
+              waiting.delete(msg.id);
+              waiter(msg);
+            }
           }
+        } catch {
+          // ignore non-JSON output
         }
-      } catch {
-        // ignore non-JSON output
-      }
+      },
+      onClose(code) {
+        finish(() => rejectPromise(new Error(`server exited early (code ${code})`)));
+      },
     });
 
-    child.on("error", (err) => finish(() => rejectPromise(err)));
-    child.on("exit", (code) =>
-      finish(() => rejectPromise(new Error(`server exited early (code ${code ?? "unknown"})`)))
-    );
-
     const send = (obj: unknown): void => {
-      if (child.stdin && !child.stdin.destroyed) child.stdin.write(JSON.stringify(obj) + "\n");
+      upstream?.send(JSON.stringify(obj));
     };
     const request = (method: string, params: Record<string, unknown>): Promise<RpcMessage> =>
       new Promise((res) => {
@@ -113,7 +106,7 @@ export function measureServer(
 
     void (async () => {
       const init = await request("initialize", {
-        protocolVersion: "2024-11-05",
+        protocolVersion: "2025-06-18",
         capabilities: {},
         clientInfo: { name: "narrowband-audit", version: opts.clientVersion },
       });
@@ -155,6 +148,7 @@ export function measureServer(
         kept: slimmed.keptTools,
         before: countJsonTokens(raw),
         after: countJsonTokens(slimmed.result),
+        lazy: countJsonTokens({ tools: metaTools(slimmed.result.tools as Tool[]) }),
         pages,
         heaviest: costs.slice(0, 5),
       };
@@ -170,6 +164,7 @@ export interface AuditRow {
   kept?: number;
   before?: number;
   after?: number;
+  lazy?: number;
   heaviest?: ToolCost[];
   note?: string;
 }
