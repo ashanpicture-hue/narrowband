@@ -40,7 +40,23 @@ const fmtN = (n: number) => n.toLocaleString("en-US");
         "@type": "TechArticle",
         "headline": "Narrowband MCP Token Benchmark Methodology and Results",
         "url": "https://narrowband.us.ci/benchmarks/",
-        "author": { "@type": "Organization", "name": "Narrowband", "url": "https://narrowband.us.ci/" }
+        "image": "https://narrowband.us.ci/og-image.jpg",
+        "datePublished": "2026-12-12",
+        "dateModified": "2026-12-24",
+        "author": { "@type": "Organization", "name": "Narrowband", "url": "https://narrowband.us.ci/" },
+        "publisher": { "@type": "Organization", "name": "Narrowband", "url": "https://narrowband.us.ci/", "logo": "https://narrowband.us.ci/logo.png" }
+      },
+      {
+        "@type": "Dataset",
+        "name": "Narrowband MCP tool-definition token benchmark",
+        "description": "Approximate cl100k_base token counts of MCP tools/list payloads per server: unmodified, slimmed by Narrowband and loaded on demand.",
+        "url": "https://narrowband.us.ci/benchmarks/",
+        "license": "https://opensource.org/license/mit",
+        "isAccessibleForFree": true,
+        "dateModified": "2026-12-24",
+        "creator": { "@type": "Organization", "name": "Narrowband", "url": "https://narrowband.us.ci/" },
+        "variableMeasured": ["tool count", "tokens before", "tokens slimmed", "tokens with on-demand loading"],
+        "distribution": { "@type": "DataDownload", "encodingFormat": "text/markdown", "contentUrl": "https://raw.githubusercontent.com/ashanpicture-hue/narrowband/main/bench/results.md" }
       }
     ]
   })} />

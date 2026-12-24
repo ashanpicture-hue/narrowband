@@ -1,0 +1,78 @@
+---
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import "../styles/global.css";
+import Analytics from "../components/Analytics.astro";
+import ConsentBanner from "../components/ConsentBanner.astro";
+import { loadBenchResults } from "../lib/bench";
+
+const { total, servers } = loadBenchResults();
+const O = "https://narrowband.us.ci";
+const url = `${O}/demo/`;
+const title = "Narrowband demo: the MCP token proxy in 60 seconds";
+const description = "A 60-second silent walkthrough of where MCP tokens go, how the Narrowband proxy slims tool definitions and caps responses, and the commands to set it up.";
+const schema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": `${O}/` },
+        { "@type": "ListItem", "position": 2, "name": "Demo", "item": url },
+      ],
+    },
+    {
+      "@type": "VideoObject",
+      "name": title,
+      "description": description,
+      "thumbnailUrl": `${O}/demo-poster.jpg`,
+      "uploadDate": "2026-12-21T01:28:43+05:00",
+      "duration": "PT1M",
+      "contentUrl": `${O}/narrowband-explainer.mp4`,
+    },
+  ],
+};
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={url} />
+  <meta name="robots" content="index, follow, max-video-preview:-1, max-image-preview:large" />
+  <meta property="og:type" content="video.other" />
+  <meta property="og:site_name" content="Narrowband" />
+  <meta property="og:url" content={url} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:image" content={`${O}/demo-poster.jpg`} />
+  <meta property="og:video" content={`${O}/narrowband-explainer.mp4`} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+  <Analytics />
+</head>
+<body>
+  <SiteHeader />
+
+  <main class="panel">
+    <h1 style="font-size:clamp(1.75rem,1.2rem + 2vw,2.5rem)">{title}</h1>
+    <video src="/narrowband-explainer.mp4" poster="/demo-poster.jpg" controls playsinline preload="none" width="1920" height="1080" style="display:block;width:100%;height:auto;margin-top:32px;border-radius:16px;background:#fff"></video>
+    <p>The video has no sound. Its token figures illustrate the idea. Our measured benchmark is {total.before.toLocaleString("en-US")} tokens of definitions across {servers.length} servers, cut by {total.saved} with slimming and {total.lazySaved} with on-demand loading. See the <a class="link" href="/benchmarks/">benchmarks</a>.</p>
+
+    <h2>What the video shows</h2>
+    <ol>
+      <li>Each connected MCP server loads its tool definitions before your first prompt.</li>
+      <li>Tokens leak in two places: verbose <code>tools/list</code> schemas and unbounded <code>tools/call</code> responses.</li>
+      <li>Narrowband sits between the AI client and the MCP server as a drop-in proxy.</li>
+      <li>It slims schemas and bounds responses, with no code changes.</li>
+      <li>Setup is one command: run it in front of a server, <code>wrap</code> a config, or <code>audit</code> it.</li>
+    </ol>
+    <p><a class="link" href="/docs/">Read the setup docs</a></p>
+  </main>
+  <SiteFooter />
+  <ConsentBanner />
+</body>
+</html>
