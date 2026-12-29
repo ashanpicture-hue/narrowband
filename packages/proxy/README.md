@@ -87,7 +87,7 @@ npx @narrowband/proxy --url https://example.com/mcp --header-env "Authorization=
 npx @narrowband/proxy audit mcp.json --report report.html --turns 500 --price 3 --prepared-for "Acme"
 ```
 
-Costs per month, the heaviest tools and what to change. `.md` also works. `--json` for machines, `--share` for a one-paragraph summary.
+Costs per month, the heaviest tools and what to change. `.md` also works. `--json` for machines, `--share` for a one-paragraph summary. Add `--max-tokens 8000` to make the command exit nonzero when the total pre-slimming tool-definition cost exceeds that non-negative integer budget; an exceeded budget also prints the heaviest tools.
 
 ## Configuration
 
@@ -116,7 +116,7 @@ A budget of `0` turns capping off for a server or tool.
 | `narrowband [options] --url <url>` | proxy a remote server |
 | `narrowband wrap <mcp.json> [--remote] [--lazy] [--dry-run]` | route a config through narrowband |
 | `narrowband unwrap <mcp.json>` | undo `wrap` |
-| `narrowband audit <mcp.json> [--report f] [--suggest] [--share] [--json]` | measure cost (starts the servers: only use configs you trust) |
+| `narrowband audit <mcp.json> [--max-tokens n] [--report f] [--suggest] [--share] [--json]` | measure cost and optionally fail above a pre-slimming token budget (starts the servers: only use configs you trust) |
 | `narrowband report [--since 7d]` | savings from the local log |
 
 Proxy flags: `--name`, `--config`, `--lazy`, `--header`, `--header-env`, `--max-response-tokens`, `--desc-max-chars`, `--no-slim`, `--no-bound`, `--log`, `--profile`, `--dry-run`, `--quiet`.

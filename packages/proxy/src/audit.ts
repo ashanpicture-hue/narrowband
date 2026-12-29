@@ -171,11 +171,13 @@ export interface AuditRow {
 
 const fmt = (n: number): string => n.toLocaleString("en-US");
 
-export function summarizeAudit(rows: AuditRow[]): {
+export function summarizeAudit(rows: AuditRow[], maxTokens?: number): {
   totalBefore: number;
   totalAfter: number;
   totalPct: number;
   okCount: number;
+  maxTokens?: number;
+  overBudget: boolean;
 } {
   let totalBefore = 0;
   let totalAfter = 0;
@@ -187,7 +189,14 @@ export function summarizeAudit(rows: AuditRow[]): {
     totalAfter += r.after ?? 0;
   }
   const totalPct = totalBefore > 0 ? Math.round(((totalBefore - totalAfter) / totalBefore) * 100) : 0;
-  return { totalBefore, totalAfter, totalPct, okCount };
+  return {
+    totalBefore,
+    totalAfter,
+    totalPct,
+    okCount,
+    ...(maxTokens === undefined ? {} : { maxTokens }),
+    overBudget: maxTokens !== undefined && totalBefore > maxTokens,
+  };
 }
 
 export function formatAuditTable(rows: AuditRow[]): string {
