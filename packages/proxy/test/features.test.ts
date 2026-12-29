@@ -168,11 +168,13 @@ describe("audit token budget", () => {
     expect(summary.servers[0].heaviest.length).toBeGreaterThan(0);
   });
 
-  it("rejects an invalid budget before starting any server", async () => {
+  it("rejects invalid budgets before starting any server", async () => {
     const requestsBefore = seen.length;
-    const result = await runCli(["audit", config, "--max-tokens", "not-a-number"]);
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain("invalid --max-tokens");
+    for (const value of ["not-a-number", "-1", "1.5", "9007199254740992"]) {
+      const result = await runCli(["audit", config, "--max-tokens", value]);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("invalid --max-tokens");
+    }
     expect(seen).toHaveLength(requestsBefore);
   });
 });
