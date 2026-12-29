@@ -158,6 +158,16 @@ describe("audit token budget", () => {
     expect(result.stdout).not.toContain("Token budget exceeded");
   });
 
+  it("includes the exceeded budget and per-server tool details in JSON output", async () => {
+    const result = await runCli(["audit", config, "--max-tokens", "0", "--json"]);
+    expect(result.code).toBe(1);
+    const summary = JSON.parse(result.stdout);
+    expect(summary.maxTokens).toBe(0);
+    expect(summary.overBudget).toBe(true);
+    expect(summary.totalBefore).toBeGreaterThan(0);
+    expect(summary.servers[0].heaviest.length).toBeGreaterThan(0);
+  });
+
   it("rejects an invalid budget before starting any server", async () => {
     const requestsBefore = seen.length;
     const result = await runCli(["audit", config, "--max-tokens", "not-a-number"]);
