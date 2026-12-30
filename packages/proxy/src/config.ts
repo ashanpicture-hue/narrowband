@@ -136,7 +136,13 @@ export function resolveServerConfig(
   }
 ): ResolvedServerConfig {
   const baseServer = own(config.servers, serverName) ?? {};
-  const profileMap = overrides?.profile ? own(config.profiles, overrides.profile) : undefined;
+  const profile = overrides?.profile;
+  const profileMap = profile === undefined ? undefined : own(config.profiles, profile);
+  if (profile !== undefined && profileMap === undefined) {
+    const names = Object.keys(config.profiles).sort().map((name) => JSON.stringify(name));
+    const available = names.length ? `Available profiles: ${names.join(", ")}.` : "No profiles are configured.";
+    throw new Error(`unknown --profile ${JSON.stringify(profile)}. ${available}`);
+  }
   const profileServer = (profileMap ? own(profileMap, serverName) : undefined) ?? {};
 
   return {

@@ -1,5 +1,5 @@
-import { spawn } from "node:child_process";
-import { writeFileSync, unlinkSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -79,6 +79,28 @@ function runProxySession(
 }
 
 describe("e2e proxy", () => {
+  it("rejects an unknown profile before launching the upstream server", () => {
+    const dir = mkdtempSync(join(tmpdir(), "nb-profile-"));
+    const cfgPath = join(dir, "config.json");
+    const marker = join(dir, "started");
+    writeFileSync(cfgPath, JSON.stringify({ profiles: { readonly: { e2e: { deny: ["write_file"] } } } }));
+
+    try {
+      const result = spawnSync(process.execPath, [
+        cliPath, "--name", "e2e", "--config", cfgPath, "--profile", "readonyl", "--quiet", "--",
+        process.execPath, "-e", `require("node:fs").writeFileSync(process.argv[1], "started")`, marker,
+      ], { input: "", encoding: "utf8", windowsHide: true, timeout: 10000 });
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('unknown --profile "readonyl"');
+      expect(result.stderr).toContain('"readonly"');
+      expect(result.stdout).toBe("");
+      expect(existsSync(marker)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("slims tools/list, bounds tools/call, and blocks denied tools", async () => {
     const cfgPath = join(tmpdir(), `nb-e2e-${Date.now()}.json`);
     writeFileSync(

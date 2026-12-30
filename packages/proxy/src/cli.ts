@@ -411,21 +411,21 @@ async function runProxy(argv: string[]): Promise<number> {
   } = parsed;
 
   const serverName = name ?? (url ? new URL(url).hostname : deriveServerName(childCmd, childArgs));
-  let rootConfig;
+  let resolvedConfig;
   try {
-    rootConfig = loadConfig(configPath);
+    const rootConfig = loadConfig(configPath);
+    resolvedConfig = resolveServerConfig(rootConfig, serverName, {
+      maxResponseTokens,
+      descMaxChars,
+      slim,
+      bound,
+      lazy,
+      profile,
+    });
   } catch (err) {
     process.stderr.write(`narrowband: ${errMsg(err)}\n`);
     return 1;
   }
-  const resolvedConfig = resolveServerConfig(rootConfig, serverName, {
-    maxResponseTokens,
-    descMaxChars,
-    slim,
-    bound,
-    lazy,
-    profile,
-  });
 
   const proxy = new NarrowbandProxy({
     serverName,
