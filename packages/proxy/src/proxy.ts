@@ -5,11 +5,11 @@ import { CALL_TOOL, FIND_TOOL, findToolsResult, metaTools, unpackCall, type Tool
 import type { ResolvedServerConfig } from "./config.js";
 import { isToolAllowed, slimToolsList } from "./slim.js";
 import { boundToolResult } from "./bound.js";
-import { countJsonTokens, estimateJsonTokens } from "./tokens.js";
+import { estimateJsonTokens, modelView } from "./tokens.js";
 import { appendSavingsLog, type SavingsLogEntry } from "./log.js";
 
 export { NarrowbandConfigSchema, resolveServerConfig } from "./config.js";
-export { countJsonTokens, countTokens } from "./tokens.js";
+export { countJsonTokens, countTokens, modelView } from "./tokens.js";
 export { slimToolsList, isToolAllowed } from "./slim.js";
 export { boundToolResult } from "./bound.js";
 export { measureServer } from "./audit.js";
@@ -223,12 +223,11 @@ export class NarrowbandProxy {
   private async answerLazyList(msg: JsonRpcMessage): Promise<void> {
     try {
       const all = await this.collectTools(msg.result);
-      const full = { ...msg, result: { tools: all } };
       const { result, totalTools, keptTools } = slimToolsList({ tools: all }, this.options.config);
       this.catalog = result.tools as Tool[];
       const listed = { jsonrpc: "2.0", id: msg.id, result: { tools: metaTools(this.catalog) } };
-      const before = estimateJsonTokens(full);
-      const after = countJsonTokens(listed);
+      const before = estimateJsonTokens(modelView(all));
+      const after = estimateJsonTokens(modelView(listed.result.tools));
       this.log({ method: "tools/list", tool: null, before, after, items: totalTools, kept: keptTools });
       this.printBanner(totalTools, keptTools, before, after, false);
       process.stdout.write(JSON.stringify(listed) + "\n");
@@ -289,13 +288,13 @@ export class NarrowbandProxy {
         return;
       }
       try {
-        const before = estimateJsonTokens(msg);
+        const before = estimateJsonTokens(modelView(msg.result.tools));
         const { result, totalTools, keptTools } = slimToolsList(
           msg.result,
           this.options.config
         );
         const transformed = { ...msg, result };
-        const after = estimateJsonTokens(transformed);
+        const after = estimateJsonTokens(modelView(result.tools));
 
         this.log({ method: "tools/list", tool: null, before, after, items: totalTools, kept: keptTools });
         this.printBanner(totalTools, keptTools, before, after, typeof msg.result.nextCursor === "string");

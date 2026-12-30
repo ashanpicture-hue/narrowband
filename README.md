@@ -6,7 +6,7 @@
 
 A drop-in MCP proxy (`@narrowband/proxy`) that slims tool definitions, loads tools on demand and caps oversized responses, so agents spend tokens on the task. No code changes, no telemetry.
 
-In our benchmark (69 tools, 5 servers): 31% fewer upfront tokens from slimming, 97% fewer with `--lazy`. [$99 audit for teams](https://narrowband.us.ci/audit/).
+In our benchmark (69 tools, 5 servers): 43% fewer upfront tokens from slimming, 94% fewer with `--lazy`. [$99 audit for teams](https://narrowband.us.ci/audit/).
 
 ## Quick Start
 

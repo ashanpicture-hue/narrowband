@@ -28,6 +28,17 @@ export function countJsonTokens(value: unknown): number {
   return countTokens(JSON.stringify(value) ?? "");
 }
 
+/**
+ * The part of a tools/list result the model reads. Clients pass on the name, description
+ * and inputSchema, so icons, titles, annotations and output schemas are not counted.
+ */
+export function modelView(tools: unknown): { tools: Record<string, unknown>[] } {
+  const list = Array.isArray(tools) ? (tools as Record<string, unknown>[]) : [];
+  return {
+    tools: list.map((t) => ({ name: t?.name, description: t?.description, inputSchema: t?.inputSchema })),
+  };
+}
+
 const EXACT_LIMIT = 100_000;
 const SAMPLE_CHARS = 20_000;
 

@@ -42,7 +42,7 @@ const fmtN = (n: number) => n.toLocaleString("en-US");
         "url": "https://narrowband.us.ci/benchmarks/",
         "image": "https://narrowband.us.ci/og-image.jpg",
         "datePublished": "2026-12-12",
-        "dateModified": "2026-12-24",
+        "dateModified": "2026-12-29",
         "author": { "@type": "Organization", "name": "Narrowband", "url": "https://narrowband.us.ci/" },
         "publisher": { "@type": "Organization", "name": "Narrowband", "url": "https://narrowband.us.ci/", "logo": "https://narrowband.us.ci/logo.png" }
       },
@@ -53,7 +53,7 @@ const fmtN = (n: number) => n.toLocaleString("en-US");
         "url": "https://narrowband.us.ci/benchmarks/",
         "license": "https://opensource.org/license/mit",
         "isAccessibleForFree": true,
-        "dateModified": "2026-12-24",
+        "dateModified": "2026-12-29",
         "creator": { "@type": "Organization", "name": "Narrowband", "url": "https://narrowband.us.ci/" },
         "variableMeasured": ["tool count", "tokens before", "tokens slimmed", "tokens with on-demand loading"],
         "distribution": { "@type": "DataDownload", "encodingFormat": "text/markdown", "contentUrl": "https://raw.githubusercontent.com/ashanpicture-hue/narrowband/main/bench/results.md" }
@@ -68,7 +68,7 @@ const fmtN = (n: number) => n.toLocaleString("en-US");
   <main class="panel">
     <h1>Measured MCP Token Benchmarks</h1>
     <p>
-      <strong>Narrowband</strong> measures token overhead using <code>js-tiktoken</code> (<code>cl100k_base</code>) on the exact JSON-RPC payload received by the client. Because <code>tools/list</code> definitions are resent on every turn, reducing upfront schema tokens compounds across an entire agent session.
+      <strong>Narrowband</strong> measures token overhead using <code>js-tiktoken</code> (<code>cl100k_base</code>) on the part of each tool definition the model reads: its name, description and input schema. Icons and other client-only fields are not counted. Because <code>tools/list</code> definitions are resent on every turn, reducing upfront schema tokens compounds across an entire agent session.
     </p>
 
     <h2>Latest Results</h2>
@@ -100,12 +100,12 @@ npx @narrowband/proxy audit ~/.cursor/mcp.json`}</code></pre>
 
     <h2>Why MCP Token Overhead Compounds</h2>
     <p>
-      Most MCP clients inject the full <code>tools/list</code> catalog into the system prompt on <strong>every single turn</strong> of a conversation. The benchmark servers above cost over 27,000 tokens before you type a word, so a 10-turn session sends more than 270,000 input tokens of definitions. Some clients now load tools on demand themselves; there the saving is smaller.
+      Most MCP clients inject the full <code>tools/list</code> catalog into the system prompt on <strong>every single turn</strong> of a conversation. The benchmark servers above cost over 13,000 tokens before you type a word, so a 10-turn session sends more than 130,000 input tokens of definitions. Some clients now load tools on demand themselves; there the saving is smaller.
     </p>
 
     <h2>Methodology</h2>
     <ul>
-      <li><strong>Tokenizer:</strong> <code>js-tiktoken</code> (<code>cl100k_base</code>) on the exact serialized JSON-RPC payload.</li>
+      <li><strong>Tokenizer:</strong> <code>js-tiktoken</code> (<code>cl100k_base</code>) on each tool's serialized name, description and input schema.</li>
       <li><strong>Schema preservation:</strong> Every required and optional parameter name, type, and enum stays intact; only verbose prose descriptions and redundant JSON Schema metadata are slimmed.</li>
       <li><strong>Response bounding:</strong> <code>tools/call</code> outputs are capped at 2,000 tokens by default (configurable per tool), while <code>isError: true</code> responses are never truncated.</li>
     </ul>

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { countJsonTokens, modelView } from "../src/tokens.js";
 import { wrapServers, unwrapServers, type ServerMap } from "../src/wrap.js";
 
 const cli = resolve(import.meta.dirname, "../dist/cli.js");
@@ -101,6 +102,14 @@ const handshake = [
   { id: 1, method: "initialize", params: {} },
   { method: "notifications/initialized" },
 ];
+
+describe("token counts", () => {
+  it("counts only what the model reads", () => {
+    const tool = { name: "a", description: "Reads a file.", inputSchema: { type: "object" } };
+    const extras = { title: "A", icons: [{ src: "data:image/png;base64," + "iVBOR".repeat(500) }], outputSchema: { type: "object" } };
+    expect(countJsonTokens(modelView([{ ...tool, ...extras }]))).toBe(countJsonTokens({ tools: [tool] }));
+  });
+});
 
 describe("remote servers", () => {
   it("proxies Streamable HTTP with headers, sessions and SSE", async () => {

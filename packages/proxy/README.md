@@ -25,15 +25,15 @@ A `.bak` backup is kept and `unwrap` undoes it. No changes to your servers or cl
 
 ## Measured results
 
-`tools/list` tokens (cl100k_base, approximate):
+Tokens of each tool's name, description and input schema (cl100k_base, approximate; icons not counted):
 
 | server | tools | before | slimmed (default) | on demand (`--lazy`) |
 |---|---:|---:|---:|---:|
-| filesystem | 18 | 4,886 | 2,358 (-52%) | 190 (-96%) |
-| memory | 9 | 3,360 | 1,382 (-59%) | 157 (-95%) |
-| sequential-thinking | 1 | 613 | 326 (-47%) | 131 (-79%) |
-| everything | 16 | 11,928 | 11,145 (-7%) | 201 (-98%) |
-| github (captured) | 25 | 6,548 | 3,753 (-43%) | 218 (-97%) |
+| filesystem | 18 | 3,424 | 1,772 (-48%) | 168 (-95%) |
+| memory | 9 | 1,785 | 1,093 (-39%) | 135 (-92%) |
+| sequential-thinking | 1 | 487 | 295 (-39%) | 109 (-78%) |
+| everything | 16 | 1,697 | 1,084 (-36%) | 179 (-89%) |
+| github (captured) | 25 | 6,232 | 3,578 (-43%) | 196 (-97%) |
 
 `--lazy` figures are upfront only; each definition the model looks up adds tokens. Reproduce with `pnpm bench`.
 

@@ -5,6 +5,7 @@ import {
   countJsonTokens,
   measureServer,
   metaTools,
+  modelView,
   resolveServerConfig,
   slimToolsList,
 } from "@narrowband/proxy";
@@ -78,9 +79,9 @@ async function main(): Promise<void> {
   if (existsSync(FIXTURE)) {
     const raw = JSON.parse(readFileSync(FIXTURE, "utf8")) as Record<string, unknown>;
     const cfg = resolveServerConfig(rootConfig, "github");
-    const before = countJsonTokens(raw);
+    const before = countJsonTokens(modelView(raw.tools));
     const slimmed = slimToolsList(raw, cfg);
-    const after = countJsonTokens(slimmed.result);
+    const after = countJsonTokens(modelView(slimmed.result.tools));
     rows.push({
       server: "github (fixture)",
       source: "captured tools/list",
@@ -88,7 +89,7 @@ async function main(): Promise<void> {
       before,
       after,
       savedPct: before > 0 ? Math.round(((before - after) / before) * 100) : 0,
-      lazy: countJsonTokens({ tools: metaTools(slimmed.result.tools as Record<string, unknown>[]) }),
+      lazy: countJsonTokens(modelView(metaTools(slimmed.result.tools as Record<string, unknown>[]))),
     });
   }
 
@@ -119,6 +120,7 @@ async function main(): Promise<void> {
     "# Narrowband Benchmark Results",
     "",
     "Measured with `cl100k_base` (approx. tokens) on the default configuration.",
+    "Counts cover what the model reads: each tool's name, description and input schema. Icons are not counted.",
     "",
     "`--lazy` is on-demand loading: only `find_tools` and `call_tool` are listed up front.",
     "Definitions looked up during a session use extra tokens on top of that figure.",

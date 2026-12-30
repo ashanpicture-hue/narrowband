@@ -83,3 +83,7 @@
 ### Removed
 - Leftover license files that 0.1.4 still shipped.
 
+## Unreleased
+
+### Fixed
+- `audit`, the startup line and the savings log count only what the model reads (name, description and input schema). Icons and other client-only fields inflated earlier totals.

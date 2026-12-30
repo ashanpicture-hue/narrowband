@@ -1,7 +1,7 @@
 import type { ResolvedServerConfig } from "./config.js";
 import { metaTools, type Tool } from "./lazy.js";
 import { slimToolsList } from "./slim.js";
-import { countJsonTokens } from "./tokens.js";
+import { countJsonTokens, modelView } from "./tokens.js";
 import { connectUpstream, type Upstream, type UpstreamTarget } from "./upstream.js";
 
 export interface ToolCost {
@@ -38,6 +38,8 @@ interface RpcMessage {
 }
 
 const MAX_PAGES = 100;
+
+const count = (tools: unknown): number => countJsonTokens(modelView(tools));
 
 /**
  * Connects to an MCP server, lists every tool (following nextCursor pagination)
@@ -139,16 +141,16 @@ export function measureServer(
       const costs: ToolCost[] = allTools.map((t) => {
         const key = String(t.name);
         const s = slimByName.get(key);
-        return { name: key, before: countJsonTokens(t), after: s === undefined ? 0 : countJsonTokens(s) };
+        return { name: key, before: count([t]), after: s === undefined ? 0 : count([s]) };
       });
       costs.sort((a, b) => b.before - a.before);
 
       const measurement: ServerMeasurement = {
         tools: slimmed.totalTools,
         kept: slimmed.keptTools,
-        before: countJsonTokens(raw),
-        after: countJsonTokens(slimmed.result),
-        lazy: countJsonTokens({ tools: metaTools(slimmed.result.tools as Tool[]) }),
+        before: count(allTools),
+        after: count(slimmed.result.tools),
+        lazy: count(metaTools(slimmed.result.tools as Tool[])),
         pages,
         heaviest: costs.slice(0, 5),
       };

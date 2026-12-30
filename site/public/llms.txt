@@ -6,7 +6,7 @@
 
 - [Home](https://narrowband.us.ci/): What it does, measured numbers and pricing.
 - [CLI & Configuration Reference](https://narrowband.us.ci/docs/): Commands, flags and the `narrowband.json` schema.
-- [Measured Benchmarks](https://narrowband.us.ci/benchmarks/): Reproducible `cl100k_base` measurements: 31% fewer tool-definition tokens from slimming, 97% fewer upfront with on-demand loading (69 tools, 5 servers).
+- [Measured Benchmarks](https://narrowband.us.ci/benchmarks/): Reproducible `cl100k_base` measurements: 43% fewer tool-definition tokens from slimming, 94% fewer upfront with on-demand loading (69 tools, 5 servers).
 - [MCP Token Audit](https://narrowband.us.ci/audit/): $99 audit, or $299 audit and setup.
 - [Sample audit report](https://narrowband.us.ci/sample-report.html)
 - [Video demo](https://narrowband.us.ci/demo/): 60-second silent walkthrough.
