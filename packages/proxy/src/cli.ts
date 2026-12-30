@@ -418,14 +418,20 @@ async function runProxy(argv: string[]): Promise<number> {
     process.stderr.write(`narrowband: ${errMsg(err)}\n`);
     return 1;
   }
-  const resolvedConfig = resolveServerConfig(rootConfig, serverName, {
-    maxResponseTokens,
-    descMaxChars,
-    slim,
-    bound,
-    lazy,
-    profile,
-  });
+  let resolvedConfig;
+  try {
+    resolvedConfig = resolveServerConfig(rootConfig, serverName, {
+      maxResponseTokens,
+      descMaxChars,
+      slim,
+      bound,
+      lazy,
+      profile,
+    });
+  } catch (err) {
+    process.stderr.write(`narrowband: ${errMsg(err)}\n`);
+    return 1;
+  }
 
   const proxy = new NarrowbandProxy({
     serverName,

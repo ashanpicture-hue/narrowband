@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { NarrowbandConfigSchema, resolveServerConfig } from "../src/config.js";
 import { wrapServers, unwrapServers, type ServerMap } from "../src/wrap.js";
 
 const cli = resolve(import.meta.dirname, "../dist/cli.js");
@@ -158,5 +159,47 @@ describe("wrap --remote", () => {
     expect(map.r.command).toBe("npx");
     unwrapServers(map);
     expect(map.r).toEqual(original);
+  });
+});
+
+describe("profile validation", () => {
+  it("throws when resolving an unknown profile and lists available profiles", () => {
+    const cfg = NarrowbandConfigSchema.parse({
+      profiles: {
+        readonly: { fs: { deny: ["write_file"] } },
+        strict: { fs: { maxResponseTokens: 500 } },
+      },
+    });
+    expect(() => resolveServerConfig(cfg, "fs", { profile: "readonyl" })).toThrow(
+      /unknown profile "readonyl".*readonly, strict/
+    );
+
+    const emptyCfg = NarrowbandConfigSchema.parse({});
+    expect(() => resolveServerConfig(emptyCfg, "fs", { profile: "readonly" })).toThrow(
+      /unknown profile "readonly".*no profiles are configured/
+    );
+  });
+
+  it("exits with code 1 and lists available profiles when CLI receives an unknown --profile", async () => {
+    const config = join(dir, "profiles.json");
+    writeFileSync(
+      config,
+      JSON.stringify({
+        profiles: {
+          readonly: { fs: { deny: ["write_file"] } },
+          ci: { fs: { slim: true } },
+        },
+      })
+    );
+    const child = spawn("node", [cli, "--config", config, "--profile", "readonyl", "--url", url], {
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    let stderr = "";
+    child.stderr!.on("data", (chunk) => (stderr += chunk.toString()));
+    const code = await new Promise<number | null>((r) => child.on("exit", r));
+    expect(code).toBe(1);
+    expect(stderr).toContain('unknown profile "readonyl"');
+    expect(stderr).toContain("readonly, ci");
   });
 });
