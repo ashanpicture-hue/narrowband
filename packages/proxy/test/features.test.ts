@@ -45,7 +45,7 @@ beforeAll(async () => {
         session: req.headers["mcp-session-id"] as string | undefined,
         method: msg.method,
       });
-      if (req.headers.authorization !== "Bearer t0ken") return void res.writeHead(401).end();
+      if (req.headers.authorization !== "Bearer test-token" && (req.headers.authorization !== "Bearer t0ken")) return void res.writeHead(401).end();
       if (msg.id === undefined) return void res.writeHead(202).end();
       const reply = JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: answer(msg) });
       if (msg.method === "initialize") {
@@ -63,6 +63,21 @@ afterAll(() => {
   http.close();
   rmSync(dir, { recursive: true, force: true });
 });
+
+function runCli(args: string[]): Promise<{ code: number | null; stdout: string; stderr: string }> {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn("node", [cli, ...args], {
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => (stdout += chunk));
+    child.stderr.on("data", (chunk) => (stderr += chunk));
+    child.on("error", rejectPromise);
+    child.on("close", (code) => resolvePromise({ code, stdout, stderr }));
+  });
+}
 
 /** Sends messages one at a time, waiting for each request's response. */
 async function session(args: string[], messages: Record<string, unknown>[]): Promise<any[]> {
@@ -115,6 +130,52 @@ describe("remote servers", () => {
     expect(html).toContain("&lt;Acme&gt;");
     expect(html).not.toContain("<Acme>");
     expect(html).not.toContain("t0ken");
+  });
+});
+
+describe("audit token budget", () => {
+  const config = join(dir, "budget-mcp.json");
+
+  beforeAll(() => {
+    writeFileSync(config, JSON.stringify({
+      mcpServers: {
+        remote: { url, headers: { Authorization: "Bearer test-token" } },
+      },
+    }));
+  });
+
+  it("fails above the budget and prints the total plus heaviest tools", async () => {
+    const result = await runCli(["audit", config, "--max-tokens", "0"]);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toContain("Token budget exceeded");
+    expect(result.stdout).toContain("tool_");
+    expect(result.stdout).toContain("total");
+  });
+
+  it("succeeds when the measured total is within the budget", async () => {
+    const result = await runCli(["audit", config, "--max-tokens=1000000"]);
+    expect(result.code).toBe(0);
+    expect(result.stdout).not.toContain("Token budget exceeded");
+  });
+
+  it("includes the exceeded budget and per-server tool details in JSON output", async () => {
+    const result = await runCli(["audit", config, "--max-tokens", "0", "--json"]);
+    expect(result.code).toBe(1);
+    const summary = JSON.parse(result.stdout);
+    expect(summary.maxTokens).toBe(0);
+    expect(summary.overBudget).toBe(true);
+    expect(summary.totalBefore).toBeGreaterThan(0);
+    expect(summary.servers[0].heaviest.length).toBeGreaterThan(0);
+  });
+
+  it("rejects invalid budgets before starting any server", async () => {
+    const requestsBefore = seen.length;
+    for (const value of ["not-a-number", "-1", "1.5", "9007199254740992"]) {
+      const result = await runCli(["audit", config, "--max-tokens", value]);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("invalid --max-tokens");
+    }
+    expect(seen).toHaveLength(requestsBefore);
   });
 });
 

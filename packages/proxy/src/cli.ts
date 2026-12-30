@@ -54,6 +54,7 @@ Proxy options:
 Audit options:
   --config <path>              narrowband.json to apply while measuring
   --timeout <seconds>          Per-server timeout (default: 30)
+  --max-tokens <n>             Fail if pre-slimming tool definitions exceed this token budget
   --suggest                    Show the heaviest tools and print a draft narrowband.json
   --share                      Print a shareable one-paragraph summary
   --report <file.html|.md>     Write a full report with costs and recommendations
@@ -222,7 +223,7 @@ async function runAudit(args: string[]): Promise<number> {
   let f;
   try {
     f = parseFlags(args, {
-      value: ["--config", "--timeout", "--report", "--price", "--turns", "--prepared-for", "--prepared-by"],
+      value: ["--config", "--timeout", "--max-tokens", "--report", "--price", "--turns", "--prepared-for", "--prepared-by"],
       bool: ["--json", "--share", "--suggest"],
     });
   } catch (err) {
@@ -239,6 +240,20 @@ async function runAudit(args: string[]): Promise<number> {
   if (!Number.isFinite(timeoutSec) || timeoutSec <= 0) {
     process.stderr.write(`narrowband audit: invalid --timeout "${f.values["--timeout"]}".\n`);
     return 1;
+  }
+
+  let maxTokens: number | undefined;
+  const rawMaxTokens = f.values["--max-tokens"];
+  if (rawMaxTokens !== undefined) {
+    if (!/^\d+$/.test(rawMaxTokens)) {
+      process.stderr.write('narrowband audit: invalid --max-tokens "' + rawMaxTokens + '": expected a non-negative integer.\n');
+      return 1;
+    }
+    maxTokens = Number(rawMaxTokens);
+    if (!Number.isSafeInteger(maxTokens)) {
+      process.stderr.write('narrowband audit: invalid --max-tokens "' + rawMaxTokens + '": expected a safe non-negative integer.\n');
+      return 1;
+    }
   }
 
   const price = Number(f.values["--price"] ?? 3);
@@ -308,7 +323,7 @@ async function runAudit(args: string[]): Promise<number> {
     }
   }
 
-  const s = summarizeAudit(rows);
+  const s = summarizeAudit(rows, maxTokens);
 
   const reportPath = f.values["--report"];
   if (reportPath) {
@@ -338,12 +353,18 @@ async function runAudit(args: string[]): Promise<number> {
   if (asJson) {
     process.stdout.write(
       JSON.stringify(
-        { servers: rows, totalBefore: s.totalBefore, totalAfter: s.totalAfter, savedPct: s.totalPct },
+        {
+          servers: rows,
+          totalBefore: s.totalBefore,
+          totalAfter: s.totalAfter,
+          savedPct: s.totalPct,
+          ...(s.maxTokens === undefined ? {} : { maxTokens: s.maxTokens, overBudget: s.overBudget }),
+        },
         null,
         2
       ) + "\n"
     );
-    return s.okCount > 0 ? 0 : 1;
+    return s.okCount > 0 && !s.overBudget ? 0 : 1;
   }
 
   const out: string[] = [formatAuditTable(rows), ""];
@@ -355,6 +376,16 @@ async function runAudit(args: string[]): Promise<number> {
   const lazyTotal = rows.reduce((n, r) => n + (r.status === "ok" ? (r.lazy ?? 0) : 0), 0);
   if (s.okCount > 0 && lazyTotal < s.totalAfter) {
     out.push(`With on-demand loading (--lazy): ~${lazyTotal.toLocaleString("en-US")} upfront.`);
+  }
+
+  if (s.overBudget) {
+    out.push(
+      "",
+      "Token budget exceeded: " + s.totalBefore.toLocaleString("en-US") + " > " +
+        s.maxTokens!.toLocaleString("en-US") + " tokens.",
+      ""
+    );
+    if (!f.flags.has("--suggest")) out.push(formatHeaviest(rows));
   }
 
   if (f.flags.has("--suggest")) {
@@ -380,7 +411,7 @@ async function runAudit(args: string[]): Promise<number> {
     `${SITE_URL}/audit?utm_source=cli&utm_medium=audit-footer`
   );
   process.stdout.write(out.join("\n") + "\n");
-  return s.okCount > 0 ? 0 : 1;
+  return s.okCount > 0 && !s.overBudget ? 0 : 1;
 }
 
 async function runProxy(argv: string[]): Promise<number> {
