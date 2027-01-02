@@ -11,6 +11,14 @@ const MAX_MATCHES = 8;
 
 const nameOf = (t: Tool): string => (typeof t.name === "string" ? t.name : "");
 
+const paramNamesOf = (t: Tool): string[] => {
+  const schema = t.inputSchema;
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) return [];
+  const props = (schema as Record<string, unknown>).properties;
+  if (!props || typeof props !== "object" || Array.isArray(props)) return [];
+  return Object.keys(props).map((k) => k.toLowerCase());
+};
+
 export function metaTools(catalog: Tool[]): Tool[] {
   return [
     {
@@ -49,11 +57,13 @@ export function findTools(catalog: Tool[], query: string): Tool[] {
     .map((tool) => {
       const name = nameOf(tool).toLowerCase();
       const text = String(tool.description ?? "").toLowerCase();
+      const params = paramNamesOf(tool);
       let score = 0;
       for (const w of words) {
         if (name === w) score += 100;
         else if (name.includes(w)) score += 3;
         if (text.includes(w)) score += 1;
+        if (params.some((p) => p.includes(w))) score += 0.5;
       }
       return { tool, score };
     })
